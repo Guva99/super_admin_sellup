@@ -1,17 +1,28 @@
 /**
- * Модули админки IRP, которые менеджер включает клиенту после созвона.
- * Ключ — ключ фичи control plane; IRP получает его в нижнем регистре
- * (CRM → crm) через реестр клиентов. Заказы и каталог — ядро, их не
- * выключают, поэтому здесь их нет.
+ * Модули админки IRP. Список не зашит в консоль: его присылает сама IRP
+ * (GET /module-catalog в control plane), поэтому новый модуль появляется
+ * здесь после выкатки IRP.
+ *
+ * Ключи каталога — в нижнем регистре (`crm`, подмодуль `crm.tasks`); в
+ * control plane те же ключи хранятся в верхнем (`CRM`, `CRM.TASKS`), а
+ * IRP получает их обратно в нижнем через реестр клиентов.
  */
-export const ADMIN_MODULES = [
-  { key: "CRM", title: "CRM", hint: "Клиенты, задачи и отчёты" },
-  { key: "FINANCE", title: "Финансы", hint: "Статистика продаж и каналы" },
-  { key: "LOYALTY", title: "Лояльность", hint: "Бонусные баллы покупателей" },
-  { key: "WEBVISOR", title: "Вебвизор", hint: "Записи визитов витрины" },
-] as const;
+export interface CatalogFeature {
+  key: string;
+  title: string;
+  default: boolean;
+}
 
-export type AdminModuleKey = (typeof ADMIN_MODULES)[number]["key"];
+export interface CatalogModule {
+  key: string;
+  /** core — есть всегда, не выключается; integration — внешняя система. */
+  kind: "core" | "module" | "integration";
+  title: string;
+  description: string;
+  defaultEnabled: boolean;
+  requires?: string[];
+  features: CatalogFeature[];
+}
 
 /** Запись бэкенда GET /clients/{id}/features. */
 export interface ClientFeature {
@@ -19,6 +30,9 @@ export interface ClientFeature {
   state: "ENABLED" | "DISABLED" | "BETA" | "LIMITED";
 }
 
+/** Ключ модуля или подмодуля в control plane. */
+export const cpKey = (catalogKey: string): string => catalogKey.toUpperCase();
+
 /** Включён ли модуль: всё, кроме DISABLED (так считает и реестр). */
-export const isModuleOn = (state: ClientFeature["state"] | undefined): boolean =>
+export const isStateOn = (state: ClientFeature["state"] | undefined): boolean =>
   state !== undefined && state !== "DISABLED";

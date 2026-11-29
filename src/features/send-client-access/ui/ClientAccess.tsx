@@ -2,14 +2,14 @@ import { Check, Loader2, Pencil, Send, X } from "lucide-react";
 import { type Client } from "@/entities/client";
 import { useClientAccess } from "../model/useClientAccess";
 
-/** Адрес магазина и письмо с доступом — в боковой колонке карточки клиента. */
+/** Адрес магазина и письмо с доступом — карточка на вкладке «Подключение». */
 export function ClientAccess({ client }: { client: Client }) {
   const access = useClientAccess(client);
   const canSend = Boolean(client.slug && client.owner.email);
 
   return (
     <div>
-      <p className="text-[10px] text-ink-400 uppercase tracking-wide font-medium mb-2.5">Доступ клиента</p>
+      <h2 className="text-sm font-semibold text-ink-900 mb-3">Доступ клиента</h2>
 
       {access.isEditing ? (
         <div className="space-y-1">

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { describeApiError, type Result } from "@/shared/api";
 import { clientModuleApi } from "../api/clientModuleApi";
-import type { ClientFeature } from "./types";
+import type { CatalogModule, ClientFeature } from "./types";
 
 export interface ClientModulesState {
-  /** Состояние по ключу фичи. */
+  /** Модули IRP в порядке каталога. */
+  catalog: CatalogModule[];
+  /** Состояние по ключу control plane (`CRM`, `CRM.TASKS`). */
   states: Record<string, ClientFeature["state"]>;
   isLoading: boolean;
   error: string | null;
@@ -12,10 +14,11 @@ export interface ClientModulesState {
 }
 
 /**
- * Модули одного бизнеса. Нужны только в его карточке, поэтому живут не в
- * общем сторе, а рядом с ней.
+ * Модули одного бизнеса и каталог модулей IRP. Нужны только в его
+ * карточке, поэтому живут не в общем сторе, а рядом с ней.
  */
 export function useClientModules(clientId: string): ClientModulesState {
+  const [catalog, setCatalog] = useState<CatalogModule[]>([]);
   const [states, setStates] = useState<Record<string, ClientFeature["state"]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +28,12 @@ export function useClientModules(clientId: string): ClientModulesState {
     let cancelled = false;
     setIsLoading(true);
     setError(null);
-    clientModuleApi.list(clientId).then((result) => {
+    Promise.all([clientModuleApi.catalog(), clientModuleApi.list(clientId)]).then(([cat, list]) => {
       if (cancelled) return;
-      if (result.ok) setStates(Object.fromEntries(result.data.map((f) => [f.featureKey, f.state])));
-      else setError(describeApiError(result.error));
+      if (cat.ok) setCatalog(cat.data);
+      if (list.ok) setStates(Object.fromEntries(list.data.map((f) => [f.featureKey, f.state])));
+      const failed = !cat.ok ? cat : !list.ok ? list : null;
+      if (failed && !failed.ok) setError(describeApiError(failed.error));
       setIsLoading(false);
     });
     return () => {
@@ -45,5 +50,5 @@ export function useClientModules(clientId: string): ClientModulesState {
     [clientId],
   );
 
-  return { states, isLoading, error, set };
+  return { catalog, states, isLoading, error, set };
 }

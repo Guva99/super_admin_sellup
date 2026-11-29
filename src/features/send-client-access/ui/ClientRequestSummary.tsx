@@ -7,7 +7,7 @@ export function ClientRequestSummary({ request }: { request: ClientRequest }) {
 
   return (
     <div>
-      <p className="text-[10px] text-ink-400 uppercase tracking-wide font-medium mb-2.5">Заявка</p>
+      <h2 className="text-sm font-semibold text-ink-900 mb-3">Заявка</h2>
       <div className="space-y-2 text-xs">
         <div className="flex justify-between">
           <span className="text-ink-400">Сайт</span>

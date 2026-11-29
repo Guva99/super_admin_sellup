@@ -95,7 +95,7 @@ export function ClientInstallation({ client }: { client: Client }) {
 
   return (
     <div>
-      <p className="text-[10px] text-ink-400 uppercase tracking-wide font-medium mb-2.5">Установка</p>
+      <h2 className="text-sm font-semibold text-ink-900 mb-3">Установка</h2>
       <div className="flex justify-between text-xs">
         <span className="text-ink-400">Состояние</span>
         <span className={`font-medium ${text.className}`}>{text.label}</span>

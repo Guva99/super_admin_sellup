@@ -59,15 +59,18 @@ export function ClientAccess({ client }: { client: Client }) {
             ? "Сначала задайте адрес магазина"
             : !client.owner.email
               ? "У бизнеса не указана почта владельца"
-              : "Письмо со ссылкой, где владелец задаёт пароль"
+              : "Письмо со ссылкой, где владелец задаёт или сбрасывает пароль"
         }
         className="mt-3 w-full flex items-center justify-center gap-2 py-2 text-xs font-medium rounded-lg border border-ink-200 text-ink-700 hover:border-brand-300 hover:text-brand-600 disabled:opacity-50 disabled:hover:border-ink-200 disabled:hover:text-ink-700 transition-colors"
       >
         {access.isSending ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-        Отправить доступ
+        Отправить ссылку для входа / сброса пароля
       </button>
       <p className="mt-1.5 text-[10px] leading-snug text-ink-400">
         Письмо уходит само при переносе в «Активен». Владелец задаёт пароль по ссылке и попадает в админку.
+      </p>
+      <p className="mt-1 text-[10px] leading-snug text-ink-400">
+        Забыл пароль — отправьте это же письмо ещё раз: по ссылке владелец задаст новый.
       </p>
       {access.sentTo && <p className="mt-1.5 text-[10px] text-emerald-600">Отправлено на {access.sentTo}</p>}
       {access.error && (

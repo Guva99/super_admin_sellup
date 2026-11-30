@@ -2,6 +2,7 @@ import { AlertCircle, CheckCircle2, Circle, CircleDot, ExternalLink, Loader2, Lo
 import { useState } from "react";
 import { cabinetApi, useCabinet, type CabinetOverview, type CabinetStage, type CabinetStep } from "@/entities/cabinet";
 import { useSession } from "@/entities/session";
+import { ChangeCabinetPasswordForm, useChangeCabinetPassword } from "@/features/change-cabinet-password";
 import { describeApiError } from "@/shared/api";
 import { formatAmount } from "@/shared/lib";
 
@@ -134,7 +135,20 @@ function Overview({ overview }: { overview: CabinetOverview }) {
           <Field label="Телефон" value={user.phone || company.phone || "—"} />
         </dl>
       </section>
+
+      <ChangePasswordSection />
     </>
+  );
+}
+
+function ChangePasswordSection() {
+  const controller = useChangeCabinetPassword();
+  return (
+    <section className="bg-surface rounded-2xl border border-ink-200 p-5">
+      <h2 className="text-sm font-semibold text-ink-900 mb-1">Сменить пароль</h2>
+      <p className="text-xs text-ink-500 mb-3">Пароль, с которым вы входите в кабинет.</p>
+      <ChangeCabinetPasswordForm controller={controller} />
+    </section>
   );
 }
 

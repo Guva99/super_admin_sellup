@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ClientAvatar, CLIENT_NICHE_LABEL, StatusBadge, useClient, type Client } from "@/entities/client";
 import { TaskPriorityIcon, useTasks, type Task } from "@/entities/task";
 import { DeleteClientButton } from "@/features/delete-client";
+import { EditClientOwnerButton, useEditClientOwner } from "@/features/edit-client-owner";
 import { ClientTaskKey } from "@/features/edit-client-task-key";
 import { useOnboardingActions } from "@/features/manage-onboarding";
+import { OpenClientAdminButton, useOpenClientAdmin } from "@/features/open-client-admin";
 import { ClientAccess, ClientInstallation, ClientRequestSummary } from "@/features/send-client-access";
 import { ClientModules, useToggleClientModules } from "@/features/toggle-client-module";
 import { formatMoney, useUiActions } from "@/shared/lib";
@@ -148,6 +150,8 @@ function ClientHeader({
   onAddTask: () => void;
   onDeleted: () => void;
 }) {
+  const editOwner = useEditClientOwner(client);
+  const openAdmin = useOpenClientAdmin(client);
   const connected = new Date(client.connectedAt).toLocaleDateString("ru-RU", {
     day: "numeric",
     month: "long",
@@ -195,6 +199,7 @@ function ClientHeader({
         </div>
 
         <div className="flex flex-shrink-0 items-center gap-2">
+          <OpenClientAdminButton controller={openAdmin} />
           <button
             onClick={onAddTask}
             className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-brand-500 hover:bg-brand-600 rounded-lg transition-colors"
@@ -216,7 +221,10 @@ function ClientHeader({
         <Stat label="Подключён" value={connected} />
         <Stat label="Менеджер" value={client.manager || "—"} />
         <div className="rounded-lg bg-ink-50 px-3 py-2.5 min-w-0">
-          <dt className="text-[10px] text-ink-400 uppercase tracking-wide font-medium">Владелец</dt>
+          <dt className="flex items-center justify-between gap-2 text-[10px] text-ink-400 uppercase tracking-wide font-medium">
+            Владелец
+            <EditClientOwnerButton controller={editOwner} />
+          </dt>
           <dd className="mt-1 text-sm font-medium text-ink-800 truncate">{client.owner.name || "—"}</dd>
           {client.owner.email && (
             <dd className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-500 truncate">

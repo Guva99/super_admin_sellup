@@ -1,4 +1,4 @@
-import type { Client, ClientStage, ClientStatus, NewClientInput, OnboardingStep } from "../model/types";
+import type { Client, ClientOwner, ClientStage, ClientStatus, NewClientInput, OnboardingStep } from "../model/types";
 import type { ClientDto, OnboardingStepDto } from "./dto";
 import { calendarDaysSince } from "@/shared/lib";
 
@@ -143,6 +143,18 @@ export function toCreateClientBody(input: NewClientInput) {
     companySize: input.size,
     fixedPrice: input.fixedPrice,
     onboardingSteps: input.stages,
+  };
+}
+
+/**
+ * Правка владельца: в теле только то, что поменяли — пропущенное поле бэкенд
+ * не трогает. Почту бэкенд и сам приводит к нижнему регистру.
+ */
+export function toOwnerPatchBody(patch: Partial<ClientOwner>) {
+  return {
+    ownerName: patch.name?.trim(),
+    ownerEmail: patch.email?.trim(),
+    ownerPhone: patch.phone?.trim(),
   };
 }
 

@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { describeApiError, type Result } from "@/shared/api";
-import { createClient, deleteClient, getClients, moveClientStage, sendAccessInvite, updateClientSlug, updateClientTaskKey, updateOnboardingStep as saveOnboardingStep } from "../api/clientApi";
+import { createClient, deleteClient, getClients, moveClientStage, sendAccessInvite, updateClientOwner, updateClientSlug, updateClientTaskKey, updateOnboardingStep as saveOnboardingStep } from "../api/clientApi";
 import { accessInviteProblem } from "./accessInvite";
-import type { Client, ClientStage, NewClientInput, OnboardingStep } from "./types";
+import type { Client, ClientOwner, ClientStage, NewClientInput, OnboardingStep } from "./types";
 
 /**
  * Единственный владелец списка клиентов. Клиенты приходят из бэкенда.
@@ -26,6 +26,8 @@ export interface ClientsStore {
   dismissMutationNotice: () => void;
   /** Задать адрес магазина. Ошибку показывает вызывающая форма. */
   setSlug: (id: string, slug: string) => Promise<Result<Client>>;
+  /** Поменять имя, почту, телефон владельца. Ошибку показывает вызывающая форма. */
+  updateOwner: (id: string, patch: Partial<ClientOwner>) => Promise<Result<Client>>;
   /** Отправить владельцу письмо доступа. Возвращает почту, на которую оно ушло. */
   inviteOwner: (id: string) => Promise<Result<{ email: string; resent: boolean }>>;
   /** Переименовать ключ задач бизнеса. Ошибку показывает вызывающая форма. */
@@ -90,6 +92,15 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
   const setSlug = useCallback(
     async (id: string, slug: string) => {
       const result = await updateClientSlug(id, slug);
+      if (result.ok) replaceClient(result.data);
+      return result;
+    },
+    [replaceClient],
+  );
+
+  const updateOwner = useCallback(
+    async (id: string, patch: Partial<ClientOwner>) => {
+      const result = await updateClientOwner(id, patch);
       if (result.ok) replaceClient(result.data);
       return result;
     },
@@ -185,12 +196,13 @@ export function ClientsProvider({ children }: { children: ReactNode }) {
       addClient,
       moveStage,
       setSlug,
+      updateOwner,
       inviteOwner,
       setTaskKey,
       removeClient,
       updateOnboardingStep,
     }),
-    [clients, isLoading, error, mutationError, dismissMutationError, mutationNotice, dismissMutationNotice, addClient, moveStage, setSlug, inviteOwner, setTaskKey, removeClient, updateOnboardingStep],
+    [clients, isLoading, error, mutationError, dismissMutationError, mutationNotice, dismissMutationNotice, addClient, moveStage, setSlug, updateOwner, inviteOwner, setTaskKey, removeClient, updateOnboardingStep],
   );
 
   return <ClientsContext.Provider value={value}>{children}</ClientsContext.Provider>;

@@ -1,5 +1,6 @@
 import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { formatAmount } from "@/shared/lib";
+import { PasswordInput } from "@/shared/ui";
 import type { SignupController, SlugState } from "../model/useSignup";
 
 const INPUT =
@@ -133,9 +134,8 @@ export function SignupForm({ controller }: { controller: SignupController }) {
         <label htmlFor="signup-password" className={LABEL}>
           Пароль
         </label>
-        <input
+        <PasswordInput
           id="signup-password"
-          type="password"
           autoComplete="new-password"
           value={fields.password}
           onChange={(e) => set("password", e.target.value)}

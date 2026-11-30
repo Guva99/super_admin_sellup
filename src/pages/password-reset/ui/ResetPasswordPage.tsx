@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { cabinetApi } from "@/entities/cabinet";
 import { sessionApi, useSession } from "@/entities/session";
 import { describeApiError } from "@/shared/api";
-import { AuthCard } from "@/shared/ui";
+import { AuthCard, PasswordInput } from "@/shared/ui";
 
 const INPUT =
   "w-full px-3 py-2 text-sm border border-ink-200 rounded-lg outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-50 transition-colors placeholder:text-ink-300";
@@ -122,8 +122,7 @@ export default function ResetPasswordPage() {
           className="space-y-4"
           noValidate
         >
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             autoFocus
             value={password}
@@ -132,8 +131,7 @@ export default function ResetPasswordPage() {
             aria-label={isInvite ? "Пароль" : "Новый пароль"}
             className={INPUT}
           />
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={repeat}
             onChange={(e) => setRepeat(e.target.value)}

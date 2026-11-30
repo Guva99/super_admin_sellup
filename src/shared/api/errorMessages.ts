@@ -71,6 +71,13 @@ const MESSAGES: Record<string, string> = {
   "set the business's address before sending access": "Сначала задайте адрес магазина",
   "the business has no owner email to send access to": "У бизнеса не указана почта владельца",
   "slug can't be combined with other fields": "Адрес сохраняется отдельно от других полей",
+  // Владелец бизнеса, смена пароля в кабинете, вход оператора в админку клиента.
+  EMAIL_TAKEN: "Эта почта уже используется",
+  "this email is already taken": "Эта почта уже используется",
+  WRONG_PASSWORD: "Текущий пароль неверный",
+  "current password is wrong": "Текущий пароль неверный",
+  VALIDATION: "Проверьте введённые данные",
+  "the shop is not installed yet": "Установка магазина ещё не работает",
   "too many requests, try again later": "Слишком много попыток — подождите минуту",
 };
 

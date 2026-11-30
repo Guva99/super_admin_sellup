@@ -1,7 +1,7 @@
 import { apiFetch, err, ok, type Result } from "@/shared/api";
-import type { AccessInviteOutcome, Client, ClientStage, NewClientInput, OnboardingStep } from "../model/types";
+import type { AccessInviteOutcome, Client, ClientOwner, ClientStage, NewClientInput, OnboardingStep } from "../model/types";
 import type { AccessInviteDto, ClientDto, ExternalInstallationInput, InstallationDto, MovedClientDto, OnboardingStepDto } from "./dto";
-import { toClient, toCreateClientBody, toOnboardingStep, toStageDto, toStepStatusDto } from "./mapper";
+import { toClient, toCreateClientBody, toOnboardingStep, toOwnerPatchBody, toStageDto, toStepStatusDto } from "./mapper";
 
 const mapResult = <D, T>(result: Result<D>, map: (dto: D) => T): Result<T> =>
   result.ok ? ok(map(result.data)) : result;
@@ -44,6 +44,23 @@ export async function moveClientStage(
 /** Адрес магазина на нашем домене. Уходит отдельным запросом: он уникален. */
 export async function updateClientSlug(id: string, slug: string): Promise<Result<Client>> {
   return mapResult(await apiFetch<ClientDto>(`/clients/${id}`, { method: "PATCH", body: { slug } }), toClient);
+}
+
+/**
+ * Имя, почта и телефон владельца. Смена почты меняет и его вход в кабинет:
+ * бэкенд переписывает логин, сбрасывает подтверждение почты и выкидывает его
+ * сессии; почта, занятая другим входом, — 409 `EMAIL_TAKEN`.
+ */
+export async function updateClientOwner(id: string, patch: Partial<ClientOwner>): Promise<Result<Client>> {
+  return mapResult(await apiFetch<ClientDto>(`/clients/${id}`, { method: "PATCH", body: toOwnerPatchBody(patch) }), toClient);
+}
+
+/**
+ * Вход сотрудника SellUp в админку магазина клиента (оператором): одноразовая
+ * ссылка, живёт минуту. В админке он виден как оператор, а не как владелец.
+ */
+export async function operatorAdminLogin(id: string): Promise<Result<{ url: string }>> {
+  return apiFetch<{ url: string }>(`/clients/${id}/admin-login`, { method: "POST" });
 }
 
 /** Письмо «ваш магазин готов» со ссылкой, где владелец задаёт пароль. */

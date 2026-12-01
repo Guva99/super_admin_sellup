@@ -9,6 +9,7 @@ import { useOnboardingActions } from "@/features/manage-onboarding";
 import { OpenClientAdminButton, useOpenClientAdmin } from "@/features/open-client-admin";
 import { ClientAccess, ClientInstallation, ClientRequestSummary } from "@/features/send-client-access";
 import { ClientModules, useToggleClientModules } from "@/features/toggle-client-module";
+import { ClientSite, useConnectClientSite } from "@/features/connect-client-site";
 import { formatMoney, useUiActions } from "@/shared/lib";
 import { ClientOverview } from "@/widgets/client-overview";
 import { ClientOnboarding } from "@/widgets/client-onboarding";
@@ -19,6 +20,7 @@ import { ClientHistory } from "@/widgets/client-history";
 
 const TABS = [
   { id: "connection", label: "Подключение" },
+  { id: "site", label: "Сайт" },
   { id: "overview", label: "Обзор" },
   { id: "onboarding", label: "Онбординг" },
   { id: "billing", label: "Биллинг" },
@@ -113,6 +115,7 @@ export default function ClientDetailPage() {
             <ClientModules controller={modules} />
           </div>
         )}
+        {activeTab === "site" && <ClientSiteTab client={client} />}
         {activeTab === "overview" && <ClientOverview client={client} />}
         {activeTab === "onboarding" && (
           <ClientOnboarding
@@ -136,6 +139,16 @@ export default function ClientDetailPage() {
         )}
         {activeTab === "history" && <ClientHistory client={client} onOpenTask={(id) => navigate(`/tasks/${id}`)} />}
       </div>
+    </div>
+  );
+}
+
+/** Вкладка «Сайт»: хук живёт здесь, чтобы опрос шёл только пока вкладка открыта. */
+function ClientSiteTab({ client }: { client: Client }) {
+  const controller = useConnectClientSite(client);
+  return (
+    <div className="max-w-5xl">
+      <ClientSite controller={controller} />
     </div>
   );
 }

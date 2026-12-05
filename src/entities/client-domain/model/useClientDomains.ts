@@ -29,7 +29,7 @@ export function useClientDomains(clientId: string): ClientDomainsState {
     const result = await clientDomainApi.list(id);
     if (current.current !== id) return;
     if (result.ok) {
-      setDomains(result.data.filter((d) => d.type === "STOREFRONT"));
+      setDomains((result.data ?? []).filter((d) => d.type === "STOREFRONT"));
       setError(null);
     } else {
       setError(describeApiError(result.error));

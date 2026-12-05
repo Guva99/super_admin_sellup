@@ -56,6 +56,7 @@ shared/    переиспользуемое: ui, lib, config, api
 | Платежи бизнеса | `entities/payment/model/usePayments.ts` | `usePayments(clientId)` | локально в `widgets/client-billing` |
 | Модули бизнеса | `entities/client-module/model/useClientModules.ts` | `useClientModules(clientId)` | локально в `features/toggle-client-module` (карточка клиента) |
 | Свой сайт бизнеса | `entities/client-site/model/useClientSite.ts` | `useClientSite(clientId)` (сам опрашивает, пока архив проверяется или сайт выкладывается) | локально в `features/connect-client-site` (вкладка «Сайт») |
+| Свои домены сайта | `entities/client-domain/model/useClientDomains.ts` | `useClientDomains(clientId)` (сам опрашивает, пока домен подключается) | локально в `features/connect-client-domain` (вкладка «Сайт») |
 | История бизнеса | `entities/client-history/model/useClientHistory.ts` | `useClientHistory(clientId)` | локально в `widgets/client-history` |
 | Статьи блога | `entities/blog-post/model/useBlogPosts.ts` | `useBlogPosts()`; одна статья — `widgets/blog-post-editor/model/useBlogPostEditor.ts` | локально в `pages/blog-posts` и `widgets/blog-post-editor` |
 | Посещаемость сайта | `entities/site-analytics/model/useTrafficData.ts` | `useTrafficAggregation(period)`, `useTrafficOverview(…)`, `useVisits(…)`, `useVisit(id)` и соседи | локально в `pages/traffic` и `widgets/traffic-*` |
@@ -83,6 +84,9 @@ shared/    переиспользуемое: ui, lib, config, api
 **платежи** (`entities/payment` — вкладка «Биллинг» карточки бизнеса),
 **модули админки** (`entities/client-module` — включает менеджер после созвона, общая IRP берёт их из реестра клиентов; список модулей и подмодулей не зашит в консоль — его присылает IRP, `GET /module-catalog`),
 **свой сайт бизнеса** (`entities/client-site` + `features/connect-client-site` — вкладка «Сайт»: менеджер загружает zip готовой сборки, например лендинг от другого разработчика, публикует, откатывает и возвращает витрину; тариф не проверяется — решает менеджер),
+**свой домен сайта** (`entities/client-domain` + `features/connect-client-domain` — там же, под сайтом: менеджер добавляет apple.com
+(галочка «и www»), клиент направляет DNS по подсказке с IP и адресом этого клиента, «Проверить» — бэкенд сверяет DNS, агент выпускает
+сертификат и подключает домен; основной домен становится главным адресом витрины. Статусы DNS и сертификата сводит в один шаг `domainStage`),
 **история бизнеса** (`entities/client-history` — вкладка «История») и
 **вложения** (`entities/attachment` — файлы и картинки в описании задачи;
 загрузка с прогрессом — `features/attachment-upload`, редактор — `features/rich-text-editor`)

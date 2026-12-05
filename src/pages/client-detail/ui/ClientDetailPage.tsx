@@ -10,6 +10,7 @@ import { OpenClientAdminButton, useOpenClientAdmin } from "@/features/open-clien
 import { ClientAccess, ClientInstallation, ClientRequestSummary } from "@/features/send-client-access";
 import { ClientModules, useToggleClientModules } from "@/features/toggle-client-module";
 import { ClientSite, useConnectClientSite } from "@/features/connect-client-site";
+import { ClientDomains, useConnectClientDomain } from "@/features/connect-client-domain";
 import { formatMoney, useUiActions } from "@/shared/lib";
 import { ClientOverview } from "@/widgets/client-overview";
 import { ClientOnboarding } from "@/widgets/client-onboarding";
@@ -146,9 +147,11 @@ export default function ClientDetailPage() {
 /** Вкладка «Сайт»: хук живёт здесь, чтобы опрос шёл только пока вкладка открыта. */
 function ClientSiteTab({ client }: { client: Client }) {
   const controller = useConnectClientSite(client);
+  const domains = useConnectClientDomain(client);
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-5xl space-y-5">
       <ClientSite controller={controller} />
+      <ClientDomains controller={domains} />
     </div>
   );
 }

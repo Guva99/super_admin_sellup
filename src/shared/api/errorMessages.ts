@@ -96,6 +96,12 @@ const MESSAGES: Record<string, string> = {
   NO_PREVIOUS_BUNDLE: "Откатываться не на что — это первая опубликованная версия",
   NO_BUNDLE: "Сначала опубликуйте архив",
   INVALID_MODE: "Неизвестный режим сайта",
+  // Статьи своего сайта.
+  SITE_ARTICLES_OFF: "Модуль «Статьи сайта» у клиента выключен",
+  SITE_ARTICLES_UNSUPPORTED: "В сайте клиента нет раздела статей — его объявляет блок articles в sellup.json архива",
+  SITE_ARTICLES_BUILDING: "Статьи уже собираются — подождите минуту",
+  SITE_ARTICLES_OFF_SITE: "На адресе сейчас витрина SellUp — статьи соберутся, когда сайт опубликуют снова",
+  SITE_ARTICLE_IMAGE: "Картинка статьи не найдена среди картинок клиента",
 };
 
 const BY_CODE: Record<ApiError["code"], string> = {

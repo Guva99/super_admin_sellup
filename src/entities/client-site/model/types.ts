@@ -22,6 +22,12 @@ export interface SiteBundleIssue {
   severity: "error" | "warning" | "info";
 }
 
+/**
+ * upload — архив, который загрузили; articles — выпуск, который control
+ * plane собрал из загрузки с опубликованными статьями клиента.
+ */
+export type SiteBundleKind = "upload" | "articles";
+
 export interface SiteBundle {
   id: string;
   version: number;
@@ -42,6 +48,9 @@ export interface SiteBundle {
   activatedAt: string | null;
   /** Архив удалён с диска control plane — опубликовать его заново нельзя. */
   purged: boolean;
+  kind: SiteBundleKind;
+  /** Загрузка, из которой собран выпуск статей; у загрузки — null. */
+  baseBundleId: string | null;
 }
 
 export interface SiteDeployStatus {
@@ -77,3 +86,30 @@ export const isBundlePublishable = (b: SiteBundle): boolean =>
 /** Выкладка на ячейке ещё идёт. */
 export const isDeployRunning = (s: SiteState): boolean =>
   s.deploy?.status === "PENDING" || s.deploy?.status === "RUNNING";
+
+/**
+ * Статьи своего сайта в двух словах (`GET /clients/{id}/site-articles/summary`).
+ * Пишет и публикует статьи клиент в своей админке; консоль только смотрит
+ * и может пересобрать выпуск.
+ */
+export interface SiteArticlesRelease {
+  /** none — выпуска нет (или на адресе витрина); building — изменения в пути. */
+  status: "none" | "building" | "live" | "error";
+  error: string | null;
+  liveAt: string | null;
+}
+
+export interface SiteArticlesSummary {
+  /** Модуль «Статьи сайта» у клиента включён. */
+  enabled: boolean;
+  /** Сайт (до первой публикации — последняя загрузка) объявляет раздел статей. */
+  siteSupportsArticles: boolean;
+  drafts: number;
+  published: number;
+  lastPublishedAt: string | null;
+  release: SiteArticlesRelease;
+}
+
+/** Блок «Статьи» нужен, только если у сайта есть раздел статей или статьи уже есть. */
+export const hasSiteArticles = (s: SiteArticlesSummary): boolean =>
+  s.siteSupportsArticles || s.drafts + s.published > 0;

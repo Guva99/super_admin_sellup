@@ -26,6 +26,9 @@ const dateTime = (iso: string) =>
 
 const stripScheme = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
+const bundleById = (bundles: SiteBundle[], id: string | null | undefined) =>
+  id ? (bundles.find((b) => b.id === id) ?? null) : null;
+
 /**
  * Свой сайт клиента: готовая сборка (лендинг от другого разработчика,
  * экспорт Tilda, Vite/Astro и т. п.) вместо витрины SellUp на адресе
@@ -68,6 +71,8 @@ function SiteSummary({ c }: { c: ConnectClientSiteController }) {
         : "Публикуем…";
   } else if (custom) {
     headline = c.liveBundle ? `Свой сайт — версия ${c.liveBundle.version}` : "Свой сайт";
+    const base = c.liveBundle?.kind === "articles" ? bundleById(site.bundles, c.liveBundle.baseBundleId) : null;
+    if (base) headline += ` (загрузка v${base.version} со статьями)`;
   } else {
     headline = "Витрина SellUp";
   }
@@ -102,15 +107,20 @@ function SiteSummary({ c }: { c: ConnectClientSiteController }) {
         </div>
 
         {c.canEdit && custom && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button className={BUTTON} disabled={!!c.busy || running} onClick={() => void c.revert()}>
-              {c.busy === "revert" ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-              Откатить на прошлую версию
-            </button>
-            <button className={BUTTON} disabled={!!c.busy || running} onClick={() => void c.backToBuilder()}>
-              {c.busy === "builder" ? <Loader2 size={13} className="animate-spin" /> : <Undo2 size={13} />}
-              Вернуть витрину SellUp
-            </button>
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button className={BUTTON} disabled={!!c.busy || running} onClick={() => void c.revert()}>
+                {c.busy === "revert" ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+                Откатить на прошлую версию
+              </button>
+              <button className={BUTTON} disabled={!!c.busy || running} onClick={() => void c.backToBuilder()}>
+                {c.busy === "builder" ? <Loader2 size={13} className="animate-spin" /> : <Undo2 size={13} />}
+                Вернуть витрину SellUp
+              </button>
+            </div>
+            {c.liveBundle?.kind === "articles" && (
+              <p className="text-[11px] text-ink-400">Откат идёт к прошлой загрузке, статьи сохраняются.</p>
+            )}
           </div>
         )}
       </div>
@@ -234,16 +244,29 @@ function VersionRow({ bundle: b, c }: { bundle: SiteBundle; c: ConnectClientSite
   const [open, setOpen] = useState(b.status === "rejected");
   const site = c.site!;
   const running = isDeployRunning(site);
-  const isLive = site.liveMode !== "builder" && site.liveBundleId === b.id;
+  const liveBundle = site.liveMode !== "builder" ? bundleById(site.bundles, site.liveBundleId) : null;
+  // Загрузка со статьями сама на сайт не попадает — туда идёт выпуск,
+  // собранный из неё; она «на сайте», пока на сайте её выпуск.
+  const isLive = !!liveBundle && (liveBundle.id === b.id || (b.kind === "upload" && liveBundle.baseBundleId === b.id));
   const status = isLive ? STATUS.live : b.status === "live" ? STATUS.superseded : STATUS[b.status];
   const errors = b.report.filter((i) => i.severity === "error");
-  const notes = b.report.filter((i) => i.severity !== "error");
-  const canPublish = c.canEdit && c.hasInstallation && isBundlePublishable(b) && !isLive;
+  const notes = b.report.filter((i) => i.severity === "warning");
+  // Справки (сколько статей пришло) видны сразу, не под раскрывашкой.
+  const infos = b.report.filter((i) => i.severity === "info");
+  const base = b.kind === "articles" ? bundleById(site.bundles, b.baseBundleId) : null;
+  // Публикуют загрузки; выпуск статей бэкенд всё равно пересобрал бы из его загрузки.
+  const canPublish = c.canEdit && c.hasInstallation && b.kind === "upload" && isBundlePublishable(b) && !isLive;
 
   return (
     <li className="px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="w-10 font-mono text-xs font-semibold text-ink-800">v{b.version}</span>
+        <span
+          className={`rounded px-1.5 py-0.5 text-[11px] ${b.kind === "articles" ? "bg-brand-50 text-brand-700" : "bg-ink-100 text-ink-600"}`}
+          title={b.kind === "articles" ? "Собрана SellUp из загрузки с опубликованными статьями клиента" : "Архив, который загрузили"}
+        >
+          {b.kind === "articles" ? "Статьи" : "Загрузка"}
+        </span>
         <span className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium ${status.className}`}>
           {(isBundleChecking(b) || (running && site.deploy?.bundleId === b.id)) && <Loader2 size={11} className="animate-spin" />}
           {running && site.deploy?.bundleId === b.id ? "Публикуется" : status.label}
@@ -253,11 +276,13 @@ function VersionRow({ bundle: b, c }: { bundle: SiteBundle; c: ConnectClientSite
           {formatBytes(b.sizeBytes)}
           {b.fileCount > 0 && ` · ${b.fileCount} файлов`}
         </span>
-        <span className="text-[11px] text-ink-400">{b.uploadedVia === "operator" ? "менеджер SellUp" : "клиент"}</span>
+        <span className="text-[11px] text-ink-400">
+          {b.kind === "articles" ? (base ? `из загрузки v${base.version}` : "из загрузки") : b.uploadedVia === "operator" ? "менеджер SellUp" : "клиент"}
+        </span>
         {b.spa && <span className="text-[11px] text-ink-400">SPA</span>}
 
         <div className="ml-auto flex items-center gap-2">
-          {b.report.length > 0 && (
+          {errors.length + notes.length > 0 && (
             <button
               onClick={() => setOpen((v) => !v)}
               className="inline-flex items-center gap-1 text-[11px] text-ink-500 hover:text-ink-700"
@@ -278,7 +303,13 @@ function VersionRow({ bundle: b, c }: { bundle: SiteBundle; c: ConnectClientSite
       {b.purged && <p className="mt-1 text-[11px] text-ink-400">Архив больше не хранится — загрузите его заново.</p>}
       {b.error && b.status === "failed" && <p className="mt-1 text-[11px] text-red-600">{b.error}</p>}
 
-      {open && b.report.length > 0 && (
+      {infos.map((issue, i) => (
+        <p key={i} className="mt-1 text-[11px] text-ink-600">
+          {issue.reason}
+        </p>
+      ))}
+
+      {open && errors.length + notes.length > 0 && (
         <ul className="mt-2 space-y-1 rounded-lg bg-ink-50 px-3 py-2">
           {[...errors, ...notes].map((issue, i) => (
             <li key={i} className="flex gap-2 text-[11px]">

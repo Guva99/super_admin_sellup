@@ -10,6 +10,7 @@ import { OpenClientAdminButton, useOpenClientAdmin } from "@/features/open-clien
 import { ClientAccess, ClientInstallation, ClientRequestSummary } from "@/features/send-client-access";
 import { ClientModules, useToggleClientModules } from "@/features/toggle-client-module";
 import { ClientSite, useConnectClientSite } from "@/features/connect-client-site";
+import { ClientSiteArticles, useClientSiteArticlesBlock } from "@/features/client-site-articles";
 import { ClientDomains, useConnectClientDomain } from "@/features/connect-client-domain";
 import { formatMoney, useUiActions } from "@/shared/lib";
 import { ClientOverview } from "@/widgets/client-overview";
@@ -148,9 +149,21 @@ export default function ClientDetailPage() {
 function ClientSiteTab({ client }: { client: Client }) {
   const controller = useConnectClientSite(client);
   const domains = useConnectClientDomain(client);
+  // Сводку статей перечитываем, когда меняется сайт: прошла проверка
+  // загрузки (статьи пришли), опубликовали, откатили, выкладка закончилась.
+  const site = controller.site;
+  const siteKey = site
+    ? [site.desiredBundleId, site.liveBundleId, site.deploy?.taskId, site.deploy?.status, ...site.bundles.map((b) => b.status)].join(":")
+    : "";
+  const articles = useClientSiteArticlesBlock(client, siteKey);
+  const openAdmin = useOpenClientAdmin(client);
   return (
     <div className="max-w-5xl space-y-5">
       <ClientSite controller={controller} />
+      <ClientSiteArticles
+        controller={articles}
+        openAdmin={<OpenClientAdminButton controller={openAdmin} label="Открыть статьи клиента" />}
+      />
       <ClientDomains controller={domains} />
     </div>
   );

@@ -1,5 +1,5 @@
 import { apiFetch, apiUpload, type Result } from "@/shared/api";
-import type { SiteBundle, SiteMode, SiteState } from "../model/types";
+import type { SiteArticlesSummary, SiteBundle, SiteMode, SiteState } from "../model/types";
 
 export const clientSiteApi = {
   state: (clientId: string): Promise<Result<SiteState>> => apiFetch(`/clients/${clientId}/site-bundles`),
@@ -22,4 +22,12 @@ export const clientSiteApi = {
   /** builder — снова витрина SellUp (выключатель на случай беды). */
   setMode: (clientId: string, mode: SiteMode): Promise<Result<SiteState>> =>
     apiFetch(`/clients/${clientId}/site-mode`, { method: "POST", body: { mode } }),
+
+  /** Статьи своего сайта: сколько, когда последняя, что с выпуском. */
+  articlesSummary: (clientId: string): Promise<Result<SiteArticlesSummary>> =>
+    apiFetch(`/clients/${clientId}/site-articles/summary`),
+
+  /** Owner/Admin/Manager. Собрать и выложить выпуск статей сейчас, не дожидаясь правок клиента. */
+  rebuildArticles: (clientId: string): Promise<Result<SiteArticlesSummary>> =>
+    apiFetch(`/clients/${clientId}/site-articles/rebuild`, { method: "POST" }),
 };

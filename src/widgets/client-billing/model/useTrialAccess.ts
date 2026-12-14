@@ -1,24 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { subscriptionApi, type Subscription } from "@/entities/subscription";
 import { describeApiError } from "@/shared/api";
-
-const extension = 14 * 24 * 60 * 60 * 1000;
-
-function trialEnd(sub: Subscription | null, clientId: string) {
-  if (!sub?.id || sub.clientId !== clientId || sub.status !== "TRIAL" || !sub.trialEndsAt) return null;
-  const end = Date.parse(sub.trialEndsAt);
-  return Number.isFinite(end) ? end : null;
-}
+import { initialDates, readTrial, trialProposal, type TrialChoice } from "./trialPeriod";
 
 export function useTrialAccess(clientId: string, canManage: boolean) {
   const [revision, setRevision] = useState(0);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [proposed, setProposed] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ choice: TrialChoice; now: number } | null>(null);
+  const [dates, setDates] = useState({ from: "", to: "" });
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
-  const end = trialEnd(subscription, clientId);
+  const trial = readTrial(subscription, clientId);
+  const proposal = selection && trial ? trialProposal(trial, selection.choice, dates, selection.now) : null;
 
   useEffect(() => {
     let active = true;
@@ -32,43 +27,41 @@ export function useTrialAccess(clientId: string, canManage: boolean) {
     return () => { active = false; };
   }, [clientId, revision]);
 
-  function ask() {
-    if (!canManage || end === null || pending.current) return;
+  function choose(choice: TrialChoice) {
+    if (!canManage || !trial || pending.current) return;
+    const now = Date.now();
+    if (!selection) setDates(initialDates(trial, now));
     setSaved(false);
-    // Фиксируем именно ту дату, которую администратор увидит до подтверждения.
-    setProposed(Math.max(end, Date.now()) + extension);
+    setSelection({ choice, now });
   }
 
   async function confirm() {
-    if (!canManage || end === null || proposed === null || pending.current) return;
+    if (!canManage || !trial || !proposal || typeof proposal === "string" || pending.current) return;
     pending.current = true;
     setSaving(true);
     try {
-      const current = await subscriptionApi.get(clientId);
-      if (!current.ok) {
-        setError(describeApiError(current.error));
-        return;
-      }
-      if (current.data?.id !== subscription?.id || trialEnd(current.data, clientId) !== end) {
-        setError("Подписка уже изменилась. Проверьте новый срок.");
-        return;
-      }
-      const result = await subscriptionApi.setTrialEnd(clientId, new Date(proposed).toISOString());
+      const result = await subscriptionApi.setTrialPeriod(trial, proposal.startedAt, proposal.trialEndsAt);
       if (!result.ok && result.error.status && result.error.status < 500) {
-        setError(describeApiError(result.error));
+        const { status } = result.error;
+        if (status === 409) setError("Подписка уже изменилась. Проверьте новый срок.");
+        else if (status === 400) setError("Проверьте начало и окончание пробного периода.");
+        else if (status === 404 || status === 405) setError("Проверьте подписку и версию сервера SellUp Console.");
+        else setError(describeApiError(result.error));
         return;
       }
-      if (!result.ok || result.data?.id !== subscription?.id || trialEnd(result.data, clientId) !== proposed) {
-        setError("Продление не подтверждено. Проверьте текущий срок перед повтором.");
+      const updated = result.ok ? readTrial(result.data, clientId) : null;
+      const start = proposal.startedAt === null ? null : Date.parse(proposal.startedAt);
+      if (!updated || updated.id !== trial.id || updated.start !== start || updated.end !== Date.parse(proposal.trialEndsAt)) {
+        setError("Изменение не подтверждено. Проверьте текущий срок перед повтором.");
         return;
       }
-      setSubscription(result.data);
+      setSubscription(updated);
       setSaved(true);
     } catch {
       setError("Не удалось подтвердить результат. Проверьте срок перед повтором.");
     } finally {
       pending.current = false;
-      setProposed(null);
+      setSelection(null);
       setSaving(false);
     }
   }
@@ -80,5 +73,5 @@ export function useTrialAccess(clientId: string, canManage: boolean) {
     setRevision((value) => value + 1);
   }
 
-  return { end, proposed, error, saving, saved, ask, cancel: () => setProposed(null), confirm, refresh };
+  return { trial, choice: selection?.choice, dates, setDates, proposal, error, saving, saved, choose, cancel: () => setSelection(null), confirm, refresh };
 }

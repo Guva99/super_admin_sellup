@@ -133,6 +133,32 @@ function ModuleCard({ row, controller }: { row: ClientModuleRow; controller: Tog
   );
 }
 
+/** Same feature grant as the switch under «Модули админки». */
+export function AdvancedBuilderSwitch({ controller }: { controller: ToggleClientModulesController }) {
+  const storefront = controller.rows.find((row) => row.key === "storefront");
+  const feature = storefront?.features.find((item) => item.key === "storefront.advanced_builder");
+  if (!storefront || !feature) return null;
+  const on = storefront.on && feature.on;
+
+  return (
+    <section className="rounded-xl border border-ink-200 bg-surface p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-semibold text-ink-900">{feature.title}</h2>
+          <p className="mt-1 text-xs text-ink-500">Стили и анимации в конструкторе и совместимых веб-сборках.</p>
+        </div>
+        <Switch on={on} label={feature.title}
+          disabled={!controller.canEdit || controller.savingKey !== null}
+          onClick={() => {
+            if (!storefront.on && feature.on) controller.toggleModule(storefront.key);
+            else controller.toggleFeature(storefront.key, feature.key);
+          }} />
+      </div>
+      {controller.error && <p role="alert" className="mt-2 text-xs text-red-600">{controller.error}</p>}
+    </section>
+  );
+}
+
 function Switch({ on, label, disabled, onClick }: { on: boolean; label: string; disabled: boolean; onClick: () => void }) {
   return (
     <button

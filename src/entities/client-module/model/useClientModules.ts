@@ -30,8 +30,9 @@ export function useClientModules(clientId: string): ClientModulesState {
     setError(null);
     Promise.all([clientModuleApi.catalog(), clientModuleApi.list(clientId)]).then(([cat, list]) => {
       if (cancelled) return;
-      if (cat.ok) setCatalog(cat.data);
-      if (list.ok) setStates(Object.fromEntries(list.data.map((f) => [f.featureKey, f.state])));
+      // В сохранённых каталогах IRP у модулей без подмодулей features бывает null.
+      if (cat.ok) setCatalog((cat.data ?? []).map((m) => ({ ...m, features: m.features ?? [] })));
+      if (list.ok) setStates(Object.fromEntries((list.data ?? []).map((f) => [f.featureKey, f.state])));
       const failed = !cat.ok ? cat : !list.ok ? list : null;
       if (failed && !failed.ok) setError(describeApiError(failed.error));
       setIsLoading(false);

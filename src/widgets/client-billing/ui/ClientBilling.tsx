@@ -5,6 +5,7 @@ import { RecordPaymentButton } from "@/features/record-payment";
 import { formatAmount, formatCalendarDate, formatMoney } from "@/shared/lib";
 import { ModalOverlay } from "@/shared/ui";
 import { useClientBilling } from "../model/useClientBilling";
+import { TrialAccess } from "./TrialAccess";
 
 export function ClientBilling({ client }: { client: Client }) {
   const { payments, canManage, pendingDelete, isDeleting, deleteError, askDelete, cancelDelete, confirmDelete } = useClientBilling(client.id);
@@ -25,6 +26,8 @@ export function ClientBilling({ client }: { client: Client }) {
           <p className="text-sm font-semibold text-ink-900 mt-1 font-mono">{payments.isLoading ? "…" : formatAmount(payments.total)}</p>
         </div>
       </div>
+
+      <TrialAccess key={client.id} clientId={client.id} canManage={canManage} />
 
       <div className="bg-surface border border-ink-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-ink-100">

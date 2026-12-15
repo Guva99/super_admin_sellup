@@ -29,6 +29,7 @@ export interface SiteBundleIssue {
 export type SiteBundleKind = "upload" | "articles";
 
 export interface SiteBundle {
+  editable?: boolean;
   id: string;
   version: number;
   sha256: string;

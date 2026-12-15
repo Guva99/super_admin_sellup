@@ -1,0 +1,118 @@
+import { Copy, Plus, Plug } from "lucide-react";
+import { formatDateTimeMoscow } from "@/shared/lib";
+import { permissions, scopes, type useMcp } from "../model/useMcp";
+
+const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
+const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50";
+
+export function McpPanel({ controller: c }: { controller: ReturnType<typeof useMcp> }) {
+  function copyField(label: string, value: string) {
+    return (
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 select-all break-all text-xs text-ink-800">{value}</code>
+        <button type="button" className={secondary} onClick={() => c.copy(value, label)}>
+          <Copy size={13} />{c.copied === label ? "Скопировано" : label}
+        </button>
+      </div>
+    );
+  }
+  if (c.query) {
+    return (
+      <section className="space-y-4 rounded-xl border border-ink-200 bg-surface p-5 text-sm text-ink-900">
+        <h2 className="font-semibold">Разрешить доступ к лендингу SellUp?</h2>
+        {c.loading ? <p>Проверяем подключение…</p> : c.client ? (
+          <>
+            <p>Приложение «{c.client.name}» получит доступ до {formatDateTimeMoscow(c.client.expiresAt)}.</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {c.client.scopes.map((s) => <li key={s}>{permissions[s]}</li>)}
+            </ul>
+            <p className="break-all text-xs text-ink-600">Адрес возврата {c.client.redirectUri}</p>
+            <p>Продолжайте, только если сами начали подключение и доверяете этому адресу.</p>
+          </>
+        ) : <p>Подключение не найдено. Проверьте адрес возврата и войдите под учётной записью, создавшей подключение.</p>}
+        {c.error && <p role="alert" className="text-red-600">{c.error}</p>}
+        <div className="flex gap-2">
+          {c.client && <button className={primary} disabled={c.busy} onClick={c.approve}>Разрешить</button>}
+          <button className={secondary} disabled={c.busy} onClick={c.cancel}>Отмена</button>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className="rounded-xl border border-ink-200 bg-surface text-ink-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />MCP для лендинга</h2>
+          <p className="mt-1 text-xs text-ink-500">Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ.</p>
+        </div>
+        {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={() => c.setEditing(true)}><Plus size={15} />Подключить</button>}
+      </div>
+      <div className="mx-5 mb-4 rounded-lg bg-ink-50 px-3 py-2">
+        <p className="text-xs text-ink-500">Streamable HTTP · Bearer{c.oauth && " или OAuth"}</p>
+        {copyField("Копировать URL", c.endpoint)}
+      </div>
+      {c.editing && (
+        <form className="space-y-4 border-t border-ink-100 p-5" onSubmit={(e) => { e.preventDefault(); void c.create(); }}>
+          <label className="block text-xs font-medium">
+            Название подключения
+            <input autoFocus required maxLength={80} placeholder="Например, редактор блога" value={c.name} onChange={(e) => c.setName(e.target.value)}
+              className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
+          </label>
+          {c.oauth && (
+            <label className="block text-xs font-medium">
+              Адрес возврата OAuth
+              <input type="url" pattern="https://.*" value={c.redirect} maxLength={2048} onChange={(e) => c.setRedirect(e.target.value)}
+                placeholder="Оставьте пустым для Bearer" className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
+              <span className="mt-1 block font-normal text-ink-500">Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента.</span>
+            </label>
+          )}
+          <fieldset>
+            <legend className="mb-2 text-xs font-medium">Права на 90 дней</legend>
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
+              {scopes.map((s) => (
+                <label key={s} className="flex items-center gap-2">
+                  <input type="checkbox" className="accent-brand-600" checked={c.selected.includes(s)} onChange={() => c.toggle(s)} />
+                  {permissions[s]}
+                </label>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-ink-500">Для работы со статьями требуется чтение. Отзыв чтения снимет все права на блог.</p>
+            {c.selected.some((s) => ["articles:live", "articles:publish", "articles:delete"].includes(s)) &&
+              <p className="mt-2 text-xs text-red-600">Клиент сможет менять сайт или удалять материалы без подтверждения в консоли.</p>}
+          </fieldset>
+          <div className="flex gap-2">
+            <button type="submit" className={primary} disabled={!c.name.trim() || !c.selected.length || c.busy}>Создать ключ</button>
+            <button type="button" className={secondary} disabled={c.busy} onClick={() => c.setEditing(false)}>Отмена</button>
+          </div>
+        </form>
+      )}
+      {c.secret && (
+        <div className="mx-5 mb-4 space-y-3 rounded-lg border border-brand-200 bg-brand-50 p-4">
+          <p className="text-sm font-semibold">Ключ виден только сейчас</p>
+          <p className="text-xs">Сохраните его в настройках авторизации клиента. Не вставляйте ключ в переписку с моделью.</p>
+          {c.clientId && copyField("Client ID", c.clientId)}
+          {copyField(c.clientId ? "Client Secret" : "Копировать ключ", c.secret)}
+          <button className={secondary} onClick={c.dismiss}>Ключ сохранён</button>
+        </div>
+      )}
+      {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
+      {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
+      {c.list.map((item) => {
+        const expired = Date.parse(item.expiresAt) <= Date.now();
+        return (
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <h3 className="break-words text-sm font-medium">{item.name} · {item.redirectUri ? "OAuth" : "Bearer"}</h3>
+              <p className="text-xs text-ink-500">{item.scopes.map((s) => permissions[s]).join(" · ")}</p>
+              <p className="text-xs text-ink-500">
+                {item.revokedAt ? "Доступ отозван" : expired ? "Срок истёк" : `До ${formatDateTimeMoscow(item.expiresAt)}`}
+                {" · "}{item.lastUsedAt ? `Последнее обращение ${formatDateTimeMoscow(item.lastUsedAt)}` : "Обращений пока нет"}
+              </p>
+            </div>
+            {!item.revokedAt && !expired && <button className={secondary} disabled={c.busy || !!c.secret} onClick={() => c.revoke(item)}>Отозвать</button>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

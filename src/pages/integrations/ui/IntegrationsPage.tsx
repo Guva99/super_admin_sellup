@@ -2,10 +2,20 @@ import { AlertCircle, Wifi, WifiOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ClientAvatar, useClients } from "@/entities/client";
 
+import { useSession } from "@/entities/session";
+import { canEditBlog } from "@/entities/user";
+import { McpPanel, useMcp } from "@/features/manage-mcp";
+
+function Connections() {
+  const controller = useMcp();
+  return <McpPanel controller={controller} />;
+}
+
 const INTEGRATIONS = ["1С", "МойСклад", "Ozon", "Wildberries", "СДЭК", "WhatsApp", "Telegram", "Сайт"];
 const integKey = ["1c", "moysklad", "ozon", "wb", "cdek", "whatsapp", "telegram", "site"];
 
 export default function IntegrationsPage() {
+  const { user } = useSession();
   const { clients } = useClients();
   const navigate = useNavigate();
   const openClient = (id: string) => navigate(`/clients/${id}`);
@@ -23,6 +33,7 @@ export default function IntegrationsPage() {
 
   return (
     <div className="p-6 space-y-6 max-w-[1200px]">
+      {canEditBlog(user?.roleKey) && <Connections />}
       {/* Errors */}
       {allErrors.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-5">

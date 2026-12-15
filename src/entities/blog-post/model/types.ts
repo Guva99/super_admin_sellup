@@ -21,6 +21,7 @@ export interface BlogPost {
   seoTitle: string;
   /** Пусто — сайт возьмёт анонс. */
   seoDescription: string;
+  tags: string[];
   rubric: string;
   excerpt: string;
   coverImageId: string | null;
@@ -45,7 +46,7 @@ export type BlogPostSummary = Pick<
 /** Всё, что правит консоль; статус меняют publish / unpublish. */
 export type BlogPostInput = Pick<
   BlogPost,
-  "slug" | "title" | "seoTitle" | "seoDescription" | "rubric" | "excerpt" | "coverImageId" | "coverScene" | "content" | "faq" | "author"
+  "slug" | "title" | "seoTitle" | "seoDescription" | "tags" | "rubric" | "excerpt" | "coverImageId" | "coverScene" | "content" | "faq" | "author"
 >;
 
 export interface BlogImage {

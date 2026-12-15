@@ -159,6 +159,10 @@ export function RubricCoverPanel({ controller, rubrics }: { controller: BlogPost
           ))}
         </datalist>
       </Field>
+      <Field label="Теги" hint="До 12 тегов через запятую, до 50 символов каждый">
+        <input value={form.tags ?? ""} onChange={(e) => update({ tags: e.target.value })}
+          placeholder="Продажи, CRM" className={fieldClass} />
+      </Field>
       <CoverKind scene={form.coverScene} onChange={(coverScene) => update({ coverScene })} />
       <CoverField
         coverImageId={form.coverImageId}

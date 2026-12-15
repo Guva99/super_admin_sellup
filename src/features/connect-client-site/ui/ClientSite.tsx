@@ -263,9 +263,9 @@ function VersionRow({ bundle: b, c }: { bundle: SiteBundle; c: ConnectClientSite
         <span className="w-10 font-mono text-xs font-semibold text-ink-800">v{b.version}</span>
         <span
           className={`rounded px-1.5 py-0.5 text-[11px] ${b.kind === "articles" ? "bg-brand-50 text-brand-700" : "bg-ink-100 text-ink-600"}`}
-          title={b.kind === "articles" ? "Собрана SellUp из загрузки с опубликованными статьями клиента" : "Архив, который загрузили"}
+          title={b.kind === "articles" ? "Выпуск, собранный SellUp из загруженного архива" : "Архив, который загрузили"}
         >
-          {b.kind === "articles" ? "Статьи" : "Загрузка"}
+          {b.kind === "articles" ? (base?.editable ? "Выпуск сайта" : "Статьи") : "Загрузка"}
         </span>
         <span className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium ${status.className}`}>
           {(isBundleChecking(b) || (running && site.deploy?.bundleId === b.id)) && <Loader2 size={11} className="animate-spin" />}
@@ -300,6 +300,13 @@ function VersionRow({ bundle: b, c }: { bundle: SiteBundle; c: ConnectClientSite
         </div>
       </div>
 
+      {b.kind === "upload" && !b.purged && ["ready", "live", "superseded"].includes(b.status) && (
+        <p className="mt-2 text-xs text-ink-600">
+          {b.editable
+            ? "Готово для ИИ Конструктора. Включите «Свой сайт» и Advanced Builder, затем откройте сборку в ERP."
+            : "Только статический сайт. Для редактирования добавьте editor версии 1 в sellup.json и разметьте HTML атрибутами data-sellup-block и data-sellup-edit."}
+        </p>
+      )}
       {b.purged && <p className="mt-1 text-[11px] text-ink-400">Архив больше не хранится — загрузите его заново.</p>}
       {b.error && b.status === "failed" && <p className="mt-1 text-[11px] text-red-600">{b.error}</p>}
 

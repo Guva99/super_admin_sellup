@@ -145,7 +145,7 @@ export function AdvancedBuilderSwitch({ controller }: { controller: ToggleClient
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-semibold text-ink-900">{feature.title}</h2>
-          <p className="mt-1 text-xs text-ink-500">Стили и анимации в конструкторе и совместимых веб-сборках.</p>
+          <p className="mt-1 text-xs text-ink-500">Редактирование совместимых ZIP, стили и анимации. Отключение сохраняет страницы и историю.</p>
         </div>
         <Switch on={on} label={feature.title}
           disabled={!controller.canEdit || controller.savingKey !== null}

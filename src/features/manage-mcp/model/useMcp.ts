@@ -24,13 +24,25 @@ interface Connection {
   name: string;
   ownerId: string;
   redirectUri: string;
-  scopes: Scope[];
+  scopes: string[];
   expiresAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
 }
 
+export function permissionName(scope: string) {
+  if (scope === "site:prepare") return "Подготовка вариантов и проверка вёрстки";
+  if (scope === "site:release") return "Подтверждение публикации и отката в ChatGPT";
+  if (scope.startsWith("site:read:")) return "Crystal DEV · страницы, черновики и история";
+  return permissions[scope as Scope] ?? "Неизвестное право";
+}
+
 export function useMcp() {
+  const [prepare, setPrepare] = useState(false);
+  const [release, setRelease] = useState(false);
+  const [siteEndpoint, setSiteEndpoint] = useState("");
+  const [crystal, setCrystal] = useState(false);
+  const [site, setSite] = useState(false);
   const [params, setParams] = useSearchParams();
   const { user } = useSession();
   const [oauth, setOauth] = useState(false);
@@ -48,9 +60,9 @@ export function useMcp() {
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch<{ items: Connection[]; oauth: boolean }>(path).then((result) => {
+    void apiFetch<{ items: Connection[]; oauth: boolean; crystal?: boolean; siteEndpoint?: string }>(path).then((result) => {
       if (cancelled) return;
-      if (result.ok) { setList(result.data.items); setOauth(result.data.oauth); }
+      if (result.ok) { setList(result.data.items); setOauth(result.data.oauth); setCrystal(result.data.crystal === true); setSiteEndpoint(result.data.siteEndpoint ?? ""); }
       else setError(describeApiError(result.error));
       setLoading(false);
     });
@@ -82,19 +94,30 @@ export function useMcp() {
     }
   }
 
+  const chatGPT = oauth && /^https:\/\/chatgpt\.com\/(connector_platform_oauth_redirect|connector\/oauth\/[a-zA-Z0-9_-]+)$/.test(redirect.trim());
+
+  function resetSiteAccess() {
+    setPrepare(false);
+    setRelease(false);
+    setRedirect("");
+  }
+
   async function create() {
-    if (busy || !name.trim() || !selected.length) return;
+    if (busy || !name.trim() || (site ? !crystal : !selected.length)) return;
     setBusy(true);
     setError("");
+    const siteScopes = ["site:read"];
+    if (prepare) siteScopes.push("site:prepare");
+    if (prepare && chatGPT && release) siteScopes.push("site:release");
     const result = await apiFetch<{ connection: Connection; token: string }>(path, {
-      method: "POST", body: { name: name.trim(), scopes: selected, redirectUri: redirect.trim() },
+      method: "POST", body: { name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
     });
     setBusy(false);
     if (!result.ok) return setError(describeApiError(result.error));
     setList([result.data.connection, ...list]);
     setCopied("");
     setClientId(result.data.connection.redirectUri ? result.data.connection.id : "");
-    setRedirect("");
+    resetSiteAccess();
     setSecret(result.data.token);
     setEditing(false);
     setName("");
@@ -120,8 +143,12 @@ export function useMcp() {
     }
   }
 
-  return { oauth, redirect, setRedirect, clientId, query, client, approve,
+  return { prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
+    setPrepare: (enabled: boolean) => { setPrepare(enabled); setRelease(false); },
+    setRedirect: (url: string) => { setRedirect(url); setRelease(false); },
+    setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },
+    cancelEdit: () => { resetSiteAccess(); setEditing(false); setError(""); },
     cancel: () => setParams({}, { replace: true }), list, loading, busy, error, editing, name, selected, secret, copied,
-    endpoint: new URL(`${API_URL}/mcp`, window.location.origin).href,
+    endpoint: site && siteEndpoint ? siteEndpoint : new URL(`${API_URL}/mcp${site ? "/site" : ""}`, window.location.origin).href,
     setName, setEditing, toggle, create, revoke, copy, dismiss: () => { setSecret(""); setCopied(""); } };
 }

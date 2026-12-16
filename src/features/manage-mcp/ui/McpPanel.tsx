@@ -1,6 +1,6 @@
 import { Copy, Plus, Plug } from "lucide-react";
 import { formatDateTimeMoscow } from "@/shared/lib";
-import { permissions, scopes, type useMcp } from "../model/useMcp";
+import { permissionName, permissions, scopes, type useMcp } from "../model/useMcp";
 
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
 const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50";
@@ -19,12 +19,12 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
   if (c.query) {
     return (
       <section className="space-y-4 rounded-xl border border-ink-200 bg-surface p-5 text-sm text-ink-900">
-        <h2 className="font-semibold">Разрешить доступ к лендингу SellUp?</h2>
+        <h2 className="font-semibold">{c.client?.scopes.some((s) => s.startsWith("site:")) ? "Разрешить доступ к Crystal на DEV?" : "Разрешить доступ к лендингу SellUp?"}</h2>
         {c.loading ? <p>Проверяем подключение…</p> : c.client ? (
           <>
             <p>Приложение «{c.client.name}» получит доступ до {formatDateTimeMoscow(c.client.expiresAt)}.</p>
             <ul className="list-disc space-y-1 pl-5">
-              {c.client.scopes.map((s) => <li key={s}>{permissions[s]}</li>)}
+              {c.client.scopes.map((s) => <li key={s}>{permissionName(s)}</li>)}
             </ul>
             <p className="break-all text-xs text-ink-600">Адрес возврата {c.client.redirectUri}</p>
             <p>Продолжайте, только если сами начали подключение и доверяете этому адресу.</p>
@@ -42,13 +42,21 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
     <section className="rounded-xl border border-ink-200 bg-surface text-ink-900">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />MCP для лендинга</h2>
-          <p className="mt-1 text-xs text-ink-500">Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ.</p>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.site ? "MCP для Crystal · DEV" : "MCP для лендинга"}</h2>
+          <p className="mt-1 text-xs text-ink-500">{c.site ? "Конструктор · devsite.sellup-system.online" : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
         </div>
         {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={() => c.setEditing(true)}><Plus size={15} />Подключить</button>}
       </div>
+      {c.crystal && (
+        <div className="mx-5 mb-4 flex flex-wrap gap-2" role="group" aria-label="Сайт для подключения">
+          {["Лендинг SellUp", "Crystal · DEV"].map((name, i) => (
+            <button type="button" key={name} disabled={!!c.secret || c.busy || c.editing} aria-pressed={c.site === (i === 1)}
+              className={c.site === (i === 1) ? primary : secondary} onClick={() => c.setSite(i === 1)}>{name}</button>
+          ))}
+        </div>
+      )}
       <div className="mx-5 mb-4 rounded-lg bg-ink-50 px-3 py-2">
-        <p className="text-xs text-ink-500">Streamable HTTP · Bearer{c.oauth && " или OAuth"}</p>
+        <p className="text-xs text-ink-500">{c.site && c.oauth ? "ChatGPT · OAuth · адрес MCP" : "Streamable HTTP · Bearer" + (c.oauth ? " или OAuth" : "")}</p>
         {copyField("Копировать URL", c.endpoint)}
       </div>
       {c.editing && (
@@ -62,11 +70,31 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
             <label className="block text-xs font-medium">
               Адрес возврата OAuth
               <input type="url" pattern="https://.*" value={c.redirect} maxLength={2048} onChange={(e) => c.setRedirect(e.target.value)}
-                placeholder="Оставьте пустым для Bearer" className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
-              <span className="mt-1 block font-normal text-ink-500">Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента.</span>
+                placeholder={c.site ? "Скопируйте Redirect URI из ChatGPT" : "Оставьте пустым для Bearer"} className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
+              <span className="mt-1 block font-normal text-ink-500">{c.site ? "Для ChatGPT выберите OAuth и вставьте точный адрес возврата. Пустое поле создаст обычный ключ без права выпуска." : "Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента."}</span>
             </label>
           )}
-          <fieldset>
+          {c.site ? (
+            <fieldset className="space-y-2 rounded-lg bg-ink-50 p-3 text-sm">
+              <legend className="font-medium">Доступ на 90 дней</legend>
+              <p>Чат сможет читать страницы, черновики и историю Crystal на DEV.</p>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={c.prepare} onChange={(e) => c.setPrepare(e.target.checked)} />
+                Разрешить предлагать варианты страниц и статей
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={c.release} disabled={!c.prepare || !c.chatGPT} onChange={(e) => c.setRelease(e.target.checked)} />
+                Подтверждать публикацию и откат в ChatGPT
+              </label>
+              <p className="text-xs text-ink-600">
+                {!c.oauth ? "Для выпуска через ChatGPT настройте OAuth на сервере." :
+                  !c.chatGPT ? "Для выпуска нужен адрес возврата ChatGPT." :
+                  !c.prepare ? "Для выпуска разрешите подготовку вариантов." :
+                  c.release ? "Каждый выпуск на DEV потребует подтверждения проверенной версии в карточке ChatGPT." :
+                  "Варианты можно принять в черновик в админке в течение 7 дней."}
+              </p>
+            </fieldset>
+          ) : <fieldset>
             <legend className="mb-2 text-xs font-medium">Права на 90 дней</legend>
             <div className="grid gap-3 text-sm sm:grid-cols-2">
               {scopes.map((s) => (
@@ -79,10 +107,10 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
             <p className="mt-3 text-xs text-ink-500">Для работы со статьями требуется чтение. Отзыв чтения снимет все права на блог.</p>
             {c.selected.some((s) => ["articles:live", "articles:publish", "articles:delete"].includes(s)) &&
               <p className="mt-2 text-xs text-red-600">Клиент сможет менять сайт или удалять материалы без подтверждения в консоли.</p>}
-          </fieldset>
+          </fieldset>}
           <div className="flex gap-2">
-            <button type="submit" className={primary} disabled={!c.name.trim() || !c.selected.length || c.busy}>Создать ключ</button>
-            <button type="button" className={secondary} disabled={c.busy} onClick={() => c.setEditing(false)}>Отмена</button>
+            <button type="submit" className={primary} disabled={!c.name.trim() || (!c.site && !c.selected.length) || c.busy}>{c.site && c.chatGPT ? "Создать подключение ChatGPT" : "Создать ключ"}</button>
+            <button type="button" className={secondary} disabled={c.busy} onClick={c.cancelEdit}>Отмена</button>
           </div>
         </form>
       )}
@@ -97,13 +125,13 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       )}
       {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
       {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
-      {c.list.map((item) => {
+      {c.list.filter((item) => !c.crystal || item.scopes.some((s) => s.startsWith("site:")) === c.site).map((item) => {
         const expired = Date.parse(item.expiresAt) <= Date.now();
         return (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-4">
             <div className="min-w-0 flex-1 space-y-1">
               <h3 className="break-words text-sm font-medium">{item.name} · {item.redirectUri ? "OAuth" : "Bearer"}</h3>
-              <p className="text-xs text-ink-500">{item.scopes.map((s) => permissions[s]).join(" · ")}</p>
+              <p className="text-xs text-ink-500">{item.scopes.map(permissionName).join(" · ")}</p>
               <p className="text-xs text-ink-500">
                 {item.revokedAt ? "Доступ отозван" : expired ? "Срок истёк" : `До ${formatDateTimeMoscow(item.expiresAt)}`}
                 {" · "}{item.lastUsedAt ? `Последнее обращение ${formatDateTimeMoscow(item.lastUsedAt)}` : "Обращений пока нет"}

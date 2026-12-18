@@ -17,7 +17,14 @@ export const permissions = {
 type Scope = keyof typeof permissions;
 export const scopes = Object.keys(permissions) as Scope[];
 const initial: Scope[] = ["analytics:read", "articles:read"];
-const path = "/mcp-connections";
+type SiteState = "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
+interface Connections {
+  items: Connection[];
+  state?: SiteState;
+  oauth?: boolean;
+  crystal?: boolean;
+  siteEndpoint?: string;
+}
 
 interface Connection {
   id: string;
@@ -37,12 +44,16 @@ export function permissionName(scope: string) {
   return permissions[scope as Scope] ?? "Неизвестное право";
 }
 
-export function useMcp() {
+export function useMcp(projectId?: string) {
+  const project = projectId !== undefined;
+  const path = project ? `/clients/${encodeURIComponent(projectId)}/mcp-connections` : "/mcp-connections";
+  const [state, setState] = useState<SiteState>();
+  const [revision, setRevision] = useState(0);
   const [prepare, setPrepare] = useState(false);
   const [release, setRelease] = useState(false);
   const [siteEndpoint, setSiteEndpoint] = useState("");
   const [crystal, setCrystal] = useState(false);
-  const [site, setSite] = useState(false);
+  const [site, setSite] = useState(project);
   const [params, setParams] = useSearchParams();
   const { user } = useSession();
   const [oauth, setOauth] = useState(false);
@@ -60,16 +71,34 @@ export function useMcp() {
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch<{ items: Connection[]; oauth: boolean; crystal?: boolean; siteEndpoint?: string }>(path).then((result) => {
+    void apiFetch<Connections>(path).then((result) => {
       if (cancelled) return;
-      if (result.ok) { setList(result.data.items); setOauth(result.data.oauth); setCrystal(result.data.crystal === true); setSiteEndpoint(result.data.siteEndpoint ?? ""); }
-      else setError(describeApiError(result.error));
+      if (result.ok) {
+        const data = result.data;
+        setList(data.items ?? []);
+        setOauth(data.oauth === true);
+        setCrystal(project ? data.state === "ready" : data.crystal === true);
+        setSiteEndpoint(data.siteEndpoint ?? "");
+        setState(data.state);
+      } else {
+        setError(project && result.error.code === "not_found"
+          ? "Сервер не нашёл раздел MCP этого клиента. Проверьте версию API Console."
+          : describeApiError(result.error));
+      }
       setLoading(false);
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [path, project, revision]);
 
-  const query = params.get("mcp");
+  function retry() {
+    setError("");
+    setState(undefined);
+    setLoading(true);
+    setRevision((value) => value + 1);
+  }
+
+  // OAuth consent is handled exclusively by the original integrations route.
+  const query = project ? null : params.get("mcp");
   const pending = new URLSearchParams(query ?? "");
   const client = list.find((item) => item.id === pending.get("client_id") && item.ownerId === user?.id &&
     item.redirectUri && item.redirectUri === pending.get("redirect_uri") && !item.revokedAt && Date.parse(item.expiresAt) > Date.now());
@@ -103,7 +132,7 @@ export function useMcp() {
   }
 
   async function create() {
-    if (busy || !name.trim() || (site ? !crystal : !selected.length)) return;
+    if (loading || (project && (state !== "ready" || !site)) || busy || !name.trim() || (site ? !crystal : !selected.length)) return;
     setBusy(true);
     setError("");
     const siteScopes = ["site:read"];
@@ -143,7 +172,7 @@ export function useMcp() {
     }
   }
 
-  return { prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
+  return { project, state, retry, prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
     setPrepare: (enabled: boolean) => { setPrepare(enabled); setRelease(false); },
     setRedirect: (url: string) => { setRedirect(url); setRelease(false); },
     setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },

@@ -127,14 +127,23 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
                 Разрешить предлагать варианты страниц и статей
               </label>
               <label className="flex items-center gap-2">
+                <input type="checkbox" checked={c.images} disabled={!c.prepare || !c.chatGPT} onChange={(e) => c.setImages(e.target.checked)} />
+                Загружать изображения из ChatGPT в медиатеку Crystal
+              </label>
+              {c.images && (
+                <p className="text-xs text-ink-600">
+                  Фото может открываться по прямой ссылке до публикации страницы. Передавайте только публичные материалы.
+                </p>
+              )}
+              <label className="flex items-center gap-2">
                 <input type="checkbox" checked={c.release} disabled={!c.prepare || !c.chatGPT} onChange={(e) => c.setRelease(e.target.checked)} />
                 Подтверждать публикацию и откат в ChatGPT
               </label>
               <p className="text-xs text-ink-600">
-                {!c.oauth ? "Для выпуска через ChatGPT настройте OAuth на сервере." :
-                  c.bearer ? "Публикация и откат доступны только через ChatGPT с OAuth." :
-                  !c.chatGPT ? "Для выпуска нужен адрес возврата ChatGPT." :
-                  !c.prepare ? "Для выпуска разрешите подготовку вариантов." :
+                {!c.oauth ? "Для загрузки фото и выпуска через ChatGPT настройте OAuth на сервере." :
+                  c.bearer ? "Загрузка фото, публикация и откат доступны только через ChatGPT с OAuth." :
+                  !c.chatGPT ? "Для загрузки фото и выпуска нужен адрес возврата ChatGPT." :
+                  !c.prepare ? "Для загрузки фото и выпуска разрешите подготовку вариантов." :
                   c.release ? "Каждый выпуск на DEV потребует подтверждения проверенной версии в карточке ChatGPT." :
                   "Варианты можно принять в черновик в админке в течение 7 дней."}
               </p>

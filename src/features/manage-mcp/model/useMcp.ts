@@ -40,6 +40,7 @@ interface Connection {
 }
 
 export function permissionName(scope: string) {
+  if (scope === "site:images") return "Загрузка изображений из ChatGPT в медиатеку";
   if (scope === "site:prepare") return "Подготовка вариантов и проверка вёрстки";
   if (scope === "site:release") return "Подтверждение публикации и отката в ChatGPT";
   if (scope.startsWith("site:read:")) return "Crystal DEV · страницы, черновики и история";
@@ -51,6 +52,7 @@ export function useMcp(projectId?: string) {
   const path = project ? `/clients/${encodeURIComponent(projectId)}/mcp-connections` : "/mcp-connections";
   const [state, setState] = useState<SiteState>();
   const [revision, setRevision] = useState(0);
+  const [images, setImages] = useState(false);
   const [prepare, setPrepare] = useState(false);
   const [release, setRelease] = useState(false);
   const [siteEndpoint, setSiteEndpoint] = useState("");
@@ -155,6 +157,7 @@ export function useMcp(projectId?: string) {
   function resetSiteAccess() {
     setBearer(false);
     setPrepare(false);
+    setImages(false);
     setRelease(false);
     setRedirect("");
   }
@@ -168,6 +171,7 @@ export function useMcp(projectId?: string) {
     setError("");
     const siteScopes = ["site:read"];
     if (prepare) siteScopes.push("site:prepare");
+    if (prepare && chatGPT && images) siteScopes.push("site:images");
     if (prepare && chatGPT && release) siteScopes.push("site:release");
     const result = await apiFetch<{ connection: Connection; token: string }>(path, {
       method: "POST", body: { name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
@@ -206,10 +210,10 @@ export function useMcp(projectId?: string) {
   }
 
   return { project, state, retry, connect, bearer, requireOAuth,
-    switchAuth: (enabled: boolean) => { setBearer(enabled); setRelease(false); setRedirect(""); setError(""); },
-    prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
-    setPrepare: (enabled: boolean) => { setPrepare(enabled); setRelease(false); },
-    setRedirect: (url: string) => { setRedirect(url); setRelease(false); },
+    switchAuth: (enabled: boolean) => { setBearer(enabled); setImages(false); setRelease(false); setRedirect(""); setError(""); },
+    prepare, images, setImages, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
+    setPrepare: (enabled: boolean) => { setPrepare(enabled); setImages(false); setRelease(false); },
+    setRedirect: (url: string) => { setRedirect(url); setImages(false); setRelease(false); },
     setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },
     cancelEdit: () => { resetSiteAccess(); setEditing(false); setError(""); },
     cancel: () => setParams({}, { replace: true }), list, loading, busy, error, editing, name, selected, secret, copied,

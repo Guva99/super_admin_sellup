@@ -1,19 +1,47 @@
-import { Copy, Plus, Plug } from "lucide-react";
+import { Copy, Plus, Plug, RefreshCw } from "lucide-react";
 import { formatDateTimeMoscow } from "@/shared/lib";
 import { permissionName, permissions, scopes, type useMcp } from "../model/useMcp";
 
 const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50";
 const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50";
 
+const unavailable = {
+  unsupported: ["Для этого сайта MCP пока недоступен", "Редактирование из ChatGPT доступно только для тестовой витрины Crystal. Для сайтов из ZIP оно пока не подключено."],
+  inactive: ["Доступ к магазину приостановлен", "Проверьте статус магазина и срок подписки во вкладке «Биллинг»."],
+  unconfigured: ["Подключение пока не настроено", "Нужно настроить связь Console с Crystal на DEV и привязать администратора ERP. После этого здесь можно будет создать подключение ChatGPT."],
+  unlinked: ["Учётная запись не привязана", "Войдите под связанной учётной записью Console или попросите владельца проверить привязку к администратору ERP."],
+};
+
 export function McpPanel({ controller: c }: { controller: ReturnType<typeof useMcp> }) {
   function copyField(label: string, value: string) {
     return (
-      <div className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 select-all break-all text-xs text-ink-800">{value}</code>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 basis-48 select-all break-all text-xs text-ink-800">{value}</code>
         <button type="button" className={secondary} onClick={() => c.copy(value, label)}>
           <Copy size={13} />{c.copied === label ? "Скопировано" : label}
         </button>
       </div>
+    );
+  }
+  if (c.project && (c.loading || c.state !== "ready")) {
+    const [title, detail] = c.state && c.state !== "ready" && Object.prototype.hasOwnProperty.call(unavailable, c.state)
+      ? unavailable[c.state]
+      : ["Не удалось проверить подключение", c.error || "Проверьте доступность API Console."];
+    return (
+      <section className="rounded-xl border border-ink-200 bg-surface p-5 text-ink-900" aria-busy={c.loading}>
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />MCP для сайта</h2>
+        {c.loading ? <p role="status" className="mt-4 text-sm text-ink-500">Проверяем доступ…</p> : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-ink-50 p-4">
+            <div className="min-w-0 flex-1 basis-64" role={c.error ? "alert" : "status"}>
+              <h3 className="flex items-center gap-2 text-sm font-medium">
+                <span className="size-2 shrink-0 rounded-full bg-amber-500" />{title}
+              </h3>
+              <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink-600">{detail}</p>
+            </div>
+            <button type="button" className={secondary} onClick={c.retry}><RefreshCw size={13} />Проверить снова</button>
+          </div>
+        )}
+      </section>
     );
   }
   if (c.query) {
@@ -47,7 +75,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
         </div>
         {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={() => c.setEditing(true)}><Plus size={15} />Подключить</button>}
       </div>
-      {c.crystal && (
+      {c.crystal && !c.project && (
         <div className="mx-5 mb-4 flex flex-wrap gap-2" role="group" aria-label="Сайт для подключения">
           {["Лендинг SellUp", "Crystal · DEV"].map((name, i) => (
             <button type="button" key={name} disabled={!!c.secret || c.busy || c.editing} aria-pressed={c.site === (i === 1)}
@@ -108,7 +136,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
             {c.selected.some((s) => ["articles:live", "articles:publish", "articles:delete"].includes(s)) &&
               <p className="mt-2 text-xs text-red-600">Клиент сможет менять сайт или удалять материалы без подтверждения в консоли.</p>}
           </fieldset>}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="submit" className={primary} disabled={!c.name.trim() || (!c.site && !c.selected.length) || c.busy}>{c.site && c.chatGPT ? "Создать подключение ChatGPT" : "Создать ключ"}</button>
             <button type="button" className={secondary} disabled={c.busy} onClick={c.cancelEdit}>Отмена</button>
           </div>
@@ -125,6 +153,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       )}
       {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
       {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
+      {c.project && !c.editing && !c.secret && !c.list.length && <p className="px-5 pb-5 text-xs text-ink-500">Подключений пока нет. Нажмите «Подключить», чтобы выбрать права и создать ключ.</p>}
       {c.list.filter((item) => !c.crystal || item.scopes.some((s) => s.startsWith("site:")) === c.site).map((item) => {
         const expired = Date.parse(item.expiresAt) <= Date.now();
         return (

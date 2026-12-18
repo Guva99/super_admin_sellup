@@ -1,6 +1,9 @@
 import { ArrowLeft, ExternalLink, Mail, Phone, Plus } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ClientAvatar, CLIENT_NICHE_LABEL, StatusBadge, useClient, type Client } from "@/entities/client";
+import { useSession } from "@/entities/session";
+import { canManageTeam } from "@/entities/user";
+import { McpPanel, useMcp } from "@/features/manage-mcp";
 import { TaskPriorityIcon, useTasks, type Task } from "@/entities/task";
 import { DeleteClientButton } from "@/features/delete-client";
 import { EditClientOwnerButton, useEditClientOwner } from "@/features/edit-client-owner";
@@ -23,6 +26,7 @@ import { ClientHistory } from "@/widgets/client-history";
 const TABS = [
   { id: "connection", label: "Подключение" },
   { id: "site", label: "Сайт" },
+  { id: "mcp", label: "MCP" },
   { id: "overview", label: "Обзор" },
   { id: "onboarding", label: "Онбординг" },
   { id: "billing", label: "Биллинг" },
@@ -50,6 +54,8 @@ export default function ClientDetailPage() {
   const { clientId, tab } = useParams<{ clientId: string; tab?: string }>();
   const navigate = useNavigate();
   const client = useClient(clientId);
+  const { user } = useSession();
+  const canManageMcp = canManageTeam(user?.roleKey);
   const { tasks, updateTask, deleteTask } = useTasks();
   const { openCreateTask } = useUiActions();
   const { updateStep, addStepToTasks, removeStepFromTasks } = useOnboardingActions();
@@ -75,9 +81,10 @@ export default function ClientDetailPage() {
 
       <div className="sticky top-0 z-10 bg-surface border-b border-ink-200 px-6">
         <nav className="flex gap-0 overflow-x-auto">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.id !== "mcp" || canManageMcp).map((t) => (
             <button
               key={t.id}
+              aria-current={activeTab === t.id ? "page" : undefined}
               onClick={() => goToTab(t.id)}
               className={`px-4 py-3.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === t.id
@@ -118,6 +125,9 @@ export default function ClientDetailPage() {
           </div>
         )}
         {activeTab === "site" && <ClientSiteTab client={client} modules={modules} />}
+        {activeTab === "mcp" && (canManageMcp
+          ? <ClientMcpTab key={client.id} projectId={client.id} />
+          : <p role="alert" className="text-sm text-ink-600">Управлять MCP могут владелец и администратор Console.</p>)}
         {activeTab === "overview" && <ClientOverview client={client} />}
         {activeTab === "onboarding" && (
           <ClientOnboarding
@@ -143,6 +153,12 @@ export default function ClientDetailPage() {
       </div>
     </div>
   );
+}
+
+// Ключ по клиенту сбрасывает форму и одноразовый секрет при смене карточки.
+function ClientMcpTab({ projectId }: { projectId: string }) {
+  const controller = useMcp(projectId);
+  return <div className="max-w-5xl"><McpPanel controller={controller} /></div>;
 }
 
 /** Вкладка «Сайт»: хук живёт здесь, чтобы опрос шёл только пока вкладка открыта. */

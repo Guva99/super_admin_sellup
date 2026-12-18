@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch, API_URL, describeApiError } from "@/shared/api";
 
 import { useSearchParams } from "react-router-dom";
 import { useSession } from "@/entities/session";
+
+import { confirmErp } from "./erpConfirmation";
 
 export const permissions = {
   "analytics:read": "Читать сводную аналитику",
@@ -17,7 +19,7 @@ export const permissions = {
 type Scope = keyof typeof permissions;
 export const scopes = Object.keys(permissions) as Scope[];
 const initial: Scope[] = ["analytics:read", "articles:read"];
-type SiteState = "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
+type SiteState = "confirm" | "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
 interface Connections {
   items: Connection[];
   state?: SiteState;
@@ -68,6 +70,30 @@ export function useMcp(projectId?: string) {
   const [selected, setSelected] = useState(initial);
   const [secret, setSecret] = useState("");
   const [copied, setCopied] = useState("");
+  const [bearer, setBearer] = useState(false);
+  const pairing = useRef<AbortController | null>(null);
+  useEffect(() => () => pairing.current?.abort(), [path]);
+
+  async function connect() {
+    if (busy || loading || pairing.current) return;
+    if (!project || state === "ready") return setEditing(true);
+    if (state !== "confirm") return;
+    setError("");
+    setBusy(true);
+    const controller = new AbortController();
+    pairing.current = controller;
+    try {
+      await confirmErp(path, controller.signal);
+      if (controller.signal.aborted) return;
+      retry();
+      setEditing(true);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Повторите подключение.");
+    } finally {
+      pairing.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +106,7 @@ export function useMcp(projectId?: string) {
         setCrystal(project ? data.state === "ready" : data.crystal === true);
         setSiteEndpoint(data.siteEndpoint ?? "");
         setState(data.state);
+        if (project && data.state !== "ready") setEditing(false);
       } else {
         setError(project && result.error.code === "not_found"
           ? "Сервер не нашёл раздел MCP этого клиента. Проверьте версию API Console."
@@ -126,12 +153,16 @@ export function useMcp(projectId?: string) {
   const chatGPT = oauth && /^https:\/\/chatgpt\.com\/(connector_platform_oauth_redirect|connector\/oauth\/[a-zA-Z0-9_-]+)$/.test(redirect.trim());
 
   function resetSiteAccess() {
+    setBearer(false);
     setPrepare(false);
     setRelease(false);
     setRedirect("");
   }
 
+  const requireOAuth = project && oauth && !bearer;
   async function create() {
+    if (requireOAuth && !chatGPT) return;
+    if (/su_(mcp|client)_/i.test(name)) return setError("Введите название подключения. Не вставляйте ключ в это поле.");
     if (loading || (project && (state !== "ready" || !site)) || busy || !name.trim() || (site ? !crystal : !selected.length)) return;
     setBusy(true);
     setError("");
@@ -142,7 +173,9 @@ export function useMcp(projectId?: string) {
       method: "POST", body: { name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
     });
     setBusy(false);
-    if (!result.ok) return setError(describeApiError(result.error));
+    if (!result.ok) return setError(project && result.error.status === 403
+      ? "ERP не подтвердила доступ. Проверьте права администратора Crystal и связь с ERP."
+      : describeApiError(result.error));
     setList([result.data.connection, ...list]);
     setCopied("");
     setClientId(result.data.connection.redirectUri ? result.data.connection.id : "");
@@ -172,12 +205,14 @@ export function useMcp(projectId?: string) {
     }
   }
 
-  return { project, state, retry, prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
+  return { project, state, retry, connect, bearer, requireOAuth,
+    switchAuth: (enabled: boolean) => { setBearer(enabled); setRelease(false); setRedirect(""); setError(""); },
+    prepare, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
     setPrepare: (enabled: boolean) => { setPrepare(enabled); setRelease(false); },
     setRedirect: (url: string) => { setRedirect(url); setRelease(false); },
     setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },
     cancelEdit: () => { resetSiteAccess(); setEditing(false); setError(""); },
     cancel: () => setParams({}, { replace: true }), list, loading, busy, error, editing, name, selected, secret, copied,
     endpoint: site && siteEndpoint ? siteEndpoint : new URL(`${API_URL}/mcp${site ? "/site" : ""}`, window.location.origin).href,
-    setName, setEditing, toggle, create, revoke, copy, dismiss: () => { setSecret(""); setCopied(""); } };
+    setName, toggle, create, revoke, copy, dismiss: () => { setSecret(""); setCopied(""); } };
 }

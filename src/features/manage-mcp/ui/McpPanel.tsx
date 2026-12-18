@@ -8,7 +8,7 @@ const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink
 const unavailable = {
   unsupported: ["Для этого сайта MCP пока недоступен", "Редактирование из ChatGPT доступно только для тестовой витрины Crystal. Для сайтов из ZIP оно пока не подключено."],
   inactive: ["Доступ к магазину приостановлен", "Проверьте статус магазина и срок подписки во вкладке «Биллинг»."],
-  unconfigured: ["Подключение пока не настроено", "Нужно настроить связь Console с Crystal на DEV и привязать администратора ERP. После этого здесь можно будет создать подключение ChatGPT."],
+  unconfigured: ["Подключение пока не настроено", "Обратитесь к администратору сервера для настройки связи Console с Crystal на DEV."],
   unlinked: ["Учётная запись не привязана", "Войдите под связанной учётной записью Console или попросите владельца проверить привязку к администратору ERP."],
 };
 
@@ -23,8 +23,8 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       </div>
     );
   }
-  if (c.project && (c.loading || c.state !== "ready")) {
-    const [title, detail] = c.state && c.state !== "ready" && Object.prototype.hasOwnProperty.call(unavailable, c.state)
+  if (c.project && (c.loading || (c.state !== "ready" && c.state !== "confirm"))) {
+    const [title, detail] = c.state && c.state !== "ready" && c.state !== "confirm" && Object.prototype.hasOwnProperty.call(unavailable, c.state)
       ? unavailable[c.state]
       : ["Не удалось проверить подключение", c.error || "Проверьте доступность API Console."];
     return (
@@ -71,9 +71,9 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.site ? "MCP для Crystal · DEV" : "MCP для лендинга"}</h2>
-          <p className="mt-1 text-xs text-ink-500">{c.site ? "Конструктор · devsite.sellup-system.online" : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
+          <p className="mt-1 text-xs text-ink-500">{c.site ? "Страницы и статьи Crystal. Для каждого ИИ-клиента создайте отдельный ключ." : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
         </div>
-        {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={() => c.setEditing(true)}><Plus size={15} />Подключить</button>}
+        {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={c.connect}><Plus size={15} />{c.busy && c.state === "confirm" ? "Ждём ERP…" : "Подключить"}</button>}
       </div>
       {c.crystal && !c.project && (
         <div className="mx-5 mb-4 flex flex-wrap gap-2" role="group" aria-label="Сайт для подключения">
@@ -84,22 +84,38 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
         </div>
       )}
       <div className="mx-5 mb-4 rounded-lg bg-ink-50 px-3 py-2">
-        <p className="text-xs text-ink-500">{c.site && c.oauth ? "ChatGPT · OAuth · адрес MCP" : "Streamable HTTP · Bearer" + (c.oauth ? " или OAuth" : "")}</p>
+        <p className="text-xs text-ink-500">Streamable HTTP · Bearer{c.oauth ? " или OAuth" : ""}</p>
         {copyField("Копировать URL", c.endpoint)}
       </div>
-      {c.editing && (
+      {c.state === "confirm" && (
+        <p role="status" className="px-5 pb-4 text-sm text-ink-700">
+          {c.busy ? "Подтвердите вход в окне ERP. Затем здесь откроется выбор прав."
+            : "При первом подключении подтвердите вход в ERP. Затем выберите права и создайте ключ."}
+        </p>
+      )}
+      {c.editing && (!c.project || c.state === "ready") && (
         <form className="space-y-4 border-t border-ink-100 p-5" onSubmit={(e) => { e.preventDefault(); void c.create(); }}>
           <label className="block text-xs font-medium">
             Название подключения
             <input autoFocus required maxLength={80} placeholder="Например, редактор блога" value={c.name} onChange={(e) => c.setName(e.target.value)}
               className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
           </label>
-          {c.oauth && (
+          {c.project && c.oauth && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Способ подключения">
+              {["ChatGPT · OAuth", "Ключ Bearer"].map((label, index) => (
+                <button key={label} type="button" disabled={c.busy} aria-pressed={c.bearer === (index === 1)}
+                  className={c.bearer === (index === 1) ? primary : secondary} onClick={() => c.switchAuth(index === 1)}>{label}</button>
+              ))}
+            </div>
+          )}
+          {c.oauth && !c.bearer && (
             <label className="block text-xs font-medium">
               Адрес возврата OAuth
-              <input type="url" pattern="https://.*" value={c.redirect} maxLength={2048} onChange={(e) => c.setRedirect(e.target.value)}
+              <input type="url" required={c.requireOAuth} pattern="https://.*" value={c.redirect} maxLength={2048} onChange={(e) => c.setRedirect(e.target.value)}
                 placeholder={c.site ? "Скопируйте Redirect URI из ChatGPT" : "Оставьте пустым для Bearer"} className="mt-2 block w-full max-w-md rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm" />
-              <span className="mt-1 block font-normal text-ink-500">{c.site ? "Для ChatGPT выберите OAuth и вставьте точный адрес возврата. Пустое поле создаст обычный ключ без права выпуска." : "Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента."}</span>
+              <span className="mt-1 block font-normal text-ink-500">{c.requireOAuth ? c.redirect && !c.chatGPT
+                ? <span role="alert" className="text-red-600">Проверьте адрес возврата. Скопируйте Redirect URI целиком из ChatGPT.</span>
+                : "Вставьте Redirect URI из настроек приложения ChatGPT." : c.site ? "Для ChatGPT выберите OAuth и вставьте точный адрес возврата. Пустое поле создаст обычный ключ без права выпуска." : "Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента."}</span>
             </label>
           )}
           {c.site ? (
@@ -116,6 +132,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
               </label>
               <p className="text-xs text-ink-600">
                 {!c.oauth ? "Для выпуска через ChatGPT настройте OAuth на сервере." :
+                  c.bearer ? "Публикация и откат доступны только через ChatGPT с OAuth." :
                   !c.chatGPT ? "Для выпуска нужен адрес возврата ChatGPT." :
                   !c.prepare ? "Для выпуска разрешите подготовку вариантов." :
                   c.release ? "Каждый выпуск на DEV потребует подтверждения проверенной версии в карточке ChatGPT." :
@@ -137,7 +154,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
               <p className="mt-2 text-xs text-red-600">Клиент сможет менять сайт или удалять материалы без подтверждения в консоли.</p>}
           </fieldset>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={primary} disabled={!c.name.trim() || (!c.site && !c.selected.length) || c.busy}>{c.site && c.chatGPT ? "Создать подключение ChatGPT" : "Создать ключ"}</button>
+            <button type="submit" className={primary} disabled={(c.requireOAuth && !c.chatGPT) || !c.name.trim() || (!c.site && !c.selected.length) || c.busy}>{c.requireOAuth || (c.site && c.chatGPT) ? "Создать подключение ChatGPT" : "Создать ключ"}</button>
             <button type="button" className={secondary} disabled={c.busy} onClick={c.cancelEdit}>Отмена</button>
           </div>
         </form>
@@ -153,8 +170,8 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       )}
       {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
       {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
-      {c.project && !c.editing && !c.secret && !c.list.length && <p className="px-5 pb-5 text-xs text-ink-500">Подключений пока нет. Нажмите «Подключить», чтобы выбрать права и создать ключ.</p>}
-      {c.list.filter((item) => !c.crystal || item.scopes.some((s) => s.startsWith("site:")) === c.site).map((item) => {
+      {c.project && c.state === "ready" && !c.editing && !c.secret && !c.list.length && <p className="px-5 pb-5 text-xs text-ink-500">Подключений пока нет. Нажмите «Подключить», чтобы выбрать права и создать ключ.</p>}
+      {c.list.filter((item) => item.scopes.some((s) => s.startsWith("site:")) === c.site).map((item) => {
         const expired = Date.parse(item.expiresAt) <= Date.now();
         return (
           <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-4">

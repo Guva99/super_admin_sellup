@@ -19,8 +19,9 @@ export const permissions = {
 type Scope = keyof typeof permissions;
 export const scopes = Object.keys(permissions) as Scope[];
 const initial: Scope[] = ["analytics:read", "articles:read"];
-type SiteState = "confirm" | "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
+type SiteState = "zip_pending" | "confirm" | "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
 interface Connections {
+  zip?: { host: string; version: number; editable: boolean; readScope: string; mode: "custom" | "hybrid" };
   items: Connection[];
   state?: SiteState;
   oauth?: boolean;
@@ -40,6 +41,11 @@ interface Connection {
 }
 
 export function permissionName(scope: string) {
+  if (scope.startsWith("site:zip:")) {
+    const [, , , , , mode, host] = scope.split(":");
+    return `ZIP · ${host} · ${mode?.endsWith("-editor") ? "поля страниц и черновики" : "чтение страниц"}`;
+  }
+  if (scope === "zip:prepare") return "Предлагать изменения полей без публикации";
   if (scope === "site:images") return "Загрузка изображений из ChatGPT в медиатеку";
   if (scope === "site:prepare") return "Подготовка вариантов и проверка вёрстки";
   if (scope === "site:release") return "Подтверждение публикации и отката в ChatGPT";
@@ -56,6 +62,7 @@ export function useMcp(projectId?: string) {
   const [prepare, setPrepare] = useState(false);
   const [release, setRelease] = useState(false);
   const [siteEndpoint, setSiteEndpoint] = useState("");
+  const [zip, setZip] = useState<Connections["zip"]>();
   const [crystal, setCrystal] = useState(false);
   const [site, setSite] = useState(project);
   const [params, setParams] = useSearchParams();
@@ -105,7 +112,8 @@ export function useMcp(projectId?: string) {
         const data = result.data;
         setList(data.items ?? []);
         setOauth(data.oauth === true);
-        setCrystal(project ? data.state === "ready" : data.crystal === true);
+        setZip(data.zip);
+        setCrystal(project ? data.state === "ready" && !data.zip : data.crystal === true);
         setSiteEndpoint(data.siteEndpoint ?? "");
         setState(data.state);
         if (project && data.state !== "ready") setEditing(false);
@@ -166,17 +174,24 @@ export function useMcp(projectId?: string) {
   async function create() {
     if (requireOAuth && !chatGPT) return;
     if (/su_(mcp|client)_/i.test(name)) return setError("Введите название подключения. Не вставляйте ключ в это поле.");
-    if (loading || (project && (state !== "ready" || !site)) || busy || !name.trim() || (site ? !crystal : !selected.length)) return;
+    if (loading || (project && (state !== "ready" || !site)) || busy || !name.trim() || (site ? !crystal && !zip : !selected.length)) return;
     setBusy(true);
     setError("");
-    const siteScopes = ["site:read"];
-    if (prepare) siteScopes.push("site:prepare");
-    if (prepare && chatGPT && images) siteScopes.push("site:images");
-    if (prepare && chatGPT && release) siteScopes.push("site:release");
+    const siteScopes = [zip ? zip.readScope : "site:read"];
+    if (zip) {
+      if (zip.editable && prepare) siteScopes.push("zip:prepare");
+    } else {
+      if (prepare) siteScopes.push("site:prepare");
+      if (prepare && chatGPT && images) siteScopes.push("site:images");
+      if (prepare && chatGPT && release) siteScopes.push("site:release");
+    }
     const result = await apiFetch<{ connection: Connection; token: string }>(path, {
       method: "POST", body: { name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
     });
     setBusy(false);
+    if (!result.ok && zip && (result.error.status === 403 || result.error.status === 422)) {
+      return setError("Проверьте права, название и адрес возврата. Если меняли архив, обновите карточку клиента.");
+    }
     if (!result.ok) return setError(project && result.error.status === 403
       ? "ERP не подтвердила доступ. Проверьте права администратора Crystal и связь с ERP."
       : describeApiError(result.error));
@@ -209,7 +224,7 @@ export function useMcp(projectId?: string) {
     }
   }
 
-  return { project, state, retry, connect, bearer, requireOAuth,
+  return { project, path, zip, state, retry, connect, bearer, requireOAuth,
     switchAuth: (enabled: boolean) => { setBearer(enabled); setImages(false); setRelease(false); setRedirect(""); setError(""); },
     prepare, images, setImages, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
     setPrepare: (enabled: boolean) => { setPrepare(enabled); setImages(false); setRelease(false); },
@@ -217,6 +232,6 @@ export function useMcp(projectId?: string) {
     setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },
     cancelEdit: () => { resetSiteAccess(); setEditing(false); setError(""); },
     cancel: () => setParams({}, { replace: true }), list, loading, busy, error, editing, name, selected, secret, copied,
-    endpoint: site && siteEndpoint ? siteEndpoint : new URL(`${API_URL}/mcp${site ? "/site" : ""}`, window.location.origin).href,
+    endpoint: site && siteEndpoint ? siteEndpoint : new URL(`${API_URL}/mcp${zip ? "/zip" : site ? "/site" : ""}`, window.location.origin).href,
     setName, toggle, create, revoke, copy, dismiss: () => { setSecret(""); setCopied(""); } };
 }

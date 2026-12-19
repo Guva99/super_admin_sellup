@@ -1,3 +1,4 @@
+import { ZipProposals } from "./ZipProposals";
 import { Copy, Plus, Plug, RefreshCw } from "lucide-react";
 import { formatDateTimeMoscow } from "@/shared/lib";
 import { permissionName, permissions, scopes, type useMcp } from "../model/useMcp";
@@ -6,13 +7,18 @@ const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-b
 const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50";
 
 const unavailable = {
-  unsupported: ["Для этого сайта MCP пока недоступен", "Редактирование из ChatGPT доступно только для тестовой витрины Crystal. Для сайтов из ZIP оно пока не подключено."],
+  unsupported: ["Нет активного сайта для подключения", "Для сайта из ZIP загрузите и запустите архив во вкладке «Сайт». Затем проверьте подключение снова."],
+  zip_pending: ["Сборка ZIP недоступна", "Проверьте во вкладке «Сайт», что выпуск завершён и архив доступен. Затем обновите данные."],
   inactive: ["Доступ к магазину приостановлен", "Проверьте статус магазина и срок подписки во вкладке «Биллинг»."],
   unconfigured: ["Подключение пока не настроено", "Обратитесь к администратору сервера для настройки связи Console с Crystal на DEV."],
   unlinked: ["Учётная запись не привязана", "Войдите под связанной учётной записью Console или попросите владельца проверить привязку к администратору ERP."],
 };
 
 export function McpPanel({ controller: c }: { controller: ReturnType<typeof useMcp> }) {
+  const zipKeys = c.list.filter((item) => item.scopes[0]?.startsWith("site:zip:"));
+  const otherKeys = c.list.filter((item) => !item.scopes[0]?.startsWith("site:zip:") &&
+    item.scopes.some((scope) => scope.startsWith("site:")) === c.site);
+  const showArchive = !c.project && !c.site && zipKeys.length > 0;
   function copyField(label: string, value: string) {
     return (
       <div className="flex flex-wrap items-center gap-2">
@@ -47,7 +53,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
   if (c.query) {
     return (
       <section className="space-y-4 rounded-xl border border-ink-200 bg-surface p-5 text-sm text-ink-900">
-        <h2 className="font-semibold">{c.client?.scopes.some((s) => s.startsWith("site:")) ? "Разрешить доступ к Crystal на DEV?" : "Разрешить доступ к лендингу SellUp?"}</h2>
+        <h2 className="font-semibold">{c.client?.scopes[0]?.startsWith("site:zip:") ? "Разрешить доступ к сайту из ZIP?" : c.client?.scopes.some((s) => s.startsWith("site:")) ? "Разрешить доступ к Crystal на DEV?" : "Разрешить доступ к лендингу SellUp?"}</h2>
         {c.loading ? <p>Проверяем подключение…</p> : c.client ? (
           <>
             <p>Приложение «{c.client.name}» получит доступ до {formatDateTimeMoscow(c.client.expiresAt)}.</p>
@@ -70,8 +76,8 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
     <section className="rounded-xl border border-ink-200 bg-surface text-ink-900">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.site ? "MCP для Crystal · DEV" : "MCP для лендинга"}</h2>
-          <p className="mt-1 text-xs text-ink-500">{c.site ? "Страницы и статьи Crystal. Для каждого ИИ-клиента создайте отдельный ключ." : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.zip ? "MCP для сайта из ZIP" : c.site ? "MCP для Crystal · DEV" : "MCP для лендинга"}</h2>
+          <p className="mt-1 text-xs text-ink-500">{c.zip ? <><strong className="break-all text-ink-800">{c.zip.host}</strong> · Сборка №{c.zip.version} · {c.zip.mode === "hybrid" ? "Сайт с магазином" : "Статический сайт"}</> : c.site ? "Страницы и статьи Crystal. Для каждого ИИ-клиента создайте отдельный ключ." : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
         </div>
         {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={c.connect}><Plus size={15} />{c.busy && c.state === "confirm" ? "Ждём ERP…" : "Подключить"}</button>}
       </div>
@@ -87,6 +93,13 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
         <p className="text-xs text-ink-500">Streamable HTTP · Bearer{c.oauth ? " или OAuth" : ""}</p>
         {copyField("Копировать URL", c.endpoint)}
       </div>
+      {c.zip && (
+        <p className="px-5 pb-4 text-xs leading-relaxed text-ink-600">
+          {c.zip.editable ? "Можно читать поля редактора и предлагать правки. Принятые изменения сохраняются в черновик." :
+            "Доступно чтение статического текста. Для правок нужны раздел editor в sellup.json и включённый ИИ Конструктор."}
+          {" "}При замене исходного архива создайте новое подключение.
+        </p>
+      )}
       {c.state === "confirm" && (
         <p role="status" className="px-5 pb-4 text-sm text-ink-700">
           {c.busy ? "Подтвердите вход в окне ERP. Затем здесь откроется выбор прав."
@@ -118,7 +131,19 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
                 : "Вставьте Redirect URI из настроек приложения ChatGPT." : c.site ? "Для ChatGPT выберите OAuth и вставьте точный адрес возврата. Пустое поле создаст обычный ключ без права выпуска." : "Для OAuth вставьте точный HTTPS Redirect URI из настроек клиента без параметров и фрагмента."}</span>
             </label>
           )}
-          {c.site ? (
+          {c.zip ? (
+            <fieldset className="space-y-2 rounded-lg bg-ink-50 p-3 text-sm">
+              <legend className="font-medium">Доступ на 90 дней</legend>
+              <p>{c.zip.editable ? "Чтение размеченных полей, включая текущий черновик." : "Чтение статического текста опубликованных страниц."}</p>
+              {c.zip.editable && (
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={c.prepare} onChange={(e) => c.setPrepare(e.target.checked)} />
+                  Разрешить предлагать изменения полей
+                </label>
+              )}
+              <p className="text-xs text-ink-600">Публикация из чата отключена. {c.prepare && "Варианты доступны здесь семь дней."}</p>
+            </fieldset>
+          ) : c.site ? (
             <fieldset className="space-y-2 rounded-lg bg-ink-50 p-3 text-sm">
               <legend className="font-medium">Доступ на 90 дней</legend>
               <p>Чат сможет читать страницы, черновики и историю Crystal на DEV.</p>
@@ -180,10 +205,17 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
       {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
       {c.project && c.state === "ready" && !c.editing && !c.secret && !c.list.length && <p className="px-5 pb-5 text-xs text-ink-500">Подключений пока нет. Нажмите «Подключить», чтобы выбрать права и создать ключ.</p>}
-      {c.list.filter((item) => item.scopes.some((s) => s.startsWith("site:")) === c.site).map((item) => {
+      {c.zip?.editable && !c.editing && !c.secret && (
+        <ZipProposals key={c.list.filter((item) => !item.revokedAt).map((item) => item.id).join(",")} path={c.path} />
+      )}
+      {(c.zip ? zipKeys : showArchive ? [...otherKeys, ...zipKeys] : otherKeys).map((item) => {
         const expired = Date.parse(item.expiresAt) <= Date.now();
         return (
-          <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-4">
+          <div key={item.id}>
+            {showArchive && item.id === zipKeys[0].id && (
+              <h3 className="border-t border-ink-200 px-5 py-3 text-sm font-semibold">Мои подключения к ZIP-сайтам</h3>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-5 py-4">
             <div className="min-w-0 flex-1 space-y-1">
               <h3 className="break-words text-sm font-medium">{item.name} · {item.redirectUri ? "OAuth" : "Bearer"}</h3>
               <p className="text-xs text-ink-500">{item.scopes.map(permissionName).join(" · ")}</p>
@@ -193,6 +225,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
               </p>
             </div>
             {!item.revokedAt && !expired && <button className={secondary} disabled={c.busy || !!c.secret} onClick={() => c.revoke(item)}>Отозвать</button>}
+            </div>
           </div>
         );
       })}

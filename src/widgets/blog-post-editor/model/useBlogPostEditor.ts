@@ -18,6 +18,7 @@ export interface PostForm {
   slug: string;
   seoTitle: string;
   seoDescription: string;
+  tags: string;
   rubric: string;
   excerpt: string;
   coverImageId: string | null;
@@ -32,6 +33,7 @@ const EMPTY_FORM: PostForm = {
   slug: "",
   seoTitle: "",
   seoDescription: "",
+  tags: "",
   rubric: "",
   excerpt: "",
   coverImageId: null,
@@ -46,6 +48,7 @@ const formOf = (post: BlogPost): PostForm => ({
   slug: post.slug,
   seoTitle: post.seoTitle,
   seoDescription: post.seoDescription,
+  tags: (post.tags ?? []).join(", "),
   rubric: post.rubric,
   excerpt: post.excerpt,
   coverImageId: post.coverImageId,
@@ -57,6 +60,7 @@ const formOf = (post: BlogPost): PostForm => ({
 
 const inputOf = (form: PostForm): BlogPostInput => ({
   ...form,
+  tags: (form.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
   content: form.content ? (JSON.parse(form.content) as unknown) : { type: "doc", content: [] },
 });
 

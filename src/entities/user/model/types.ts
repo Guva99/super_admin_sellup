@@ -45,5 +45,13 @@ export const canViewSiteTraffic = canManageTeam;
 /** Статьи блога лендинга бэкенд даёт писать владельцу и администратору (/blog/*). */
 export const canEditBlog = canManageTeam;
 
+/** Модули клиента включают владелец, администратор и менеджер (RolesManageOps). */
+export const canManageClientModules = (roleKey: string | undefined): boolean =>
+  roleKey === "OWNER" || roleKey === "ADMIN" || roleKey === "MANAGER";
+
+/** Состав совпадает с ZIPProjectRoles в Control Plane. */
+export const canManageZIPProject = (roleKey: string | undefined): boolean =>
+  canManageTeam(roleKey) || roleKey === "DEVELOPER";
+
 /** Владелец: удаление бизнеса и переименование ключа задач — только он. */
 export const isOwner = (roleKey: string | undefined): boolean => roleKey === "OWNER";

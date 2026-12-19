@@ -1,4 +1,5 @@
 import { AlertCircle, Loader2 } from "lucide-react";
+import { PasswordInput } from "@/shared/ui";
 import type { LoginController } from "../model/useLogin";
 
 export function LoginForm({ controller }: { controller: LoginController }) {
@@ -33,9 +34,8 @@ export function LoginForm({ controller }: { controller: LoginController }) {
         <label htmlFor="login-password" className="text-xs font-medium text-ink-600 block mb-1.5">
           Пароль
         </label>
-        <input
+        <PasswordInput
           id="login-password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}

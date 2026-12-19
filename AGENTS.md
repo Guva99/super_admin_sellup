@@ -48,11 +48,16 @@ shared/    переиспользуемое: ui, lib, config, api
 | Стор | Файл | Хук | Где смонтирован |
 |---|---|---|---|
 | Сессия | `entities/session/model/store.tsx` | `useSession()` | `app/App.tsx` |
+| Кабинет бизнеса | `entities/cabinet/model/useCabinet.ts` | `useCabinet()`, `usePublicPlans()` | локально в `pages/cabinet` и `features/auth-signup` |
 | Клиенты | `entities/client/model/store.tsx` | `useClients()`, `useClient(id)` | `app/ui/AuthenticatedApp.tsx` |
 | Тарифы | `entities/plan/model/store.tsx` | `usePlans()` | `app/ui/AuthenticatedApp.tsx` |
 | Задачи | `entities/task/model/store.tsx` | `useTasks()` | `app/ui/AuthenticatedApp.tsx` |
 | История задачи | `entities/task-history/model/useTaskHistory.ts` | `useTaskHistory(id, revision)` | локально в `widgets/task-detail` |
 | Платежи бизнеса | `entities/payment/model/usePayments.ts` | `usePayments(clientId)` | локально в `widgets/client-billing` |
+| Модули бизнеса | `entities/client-module/model/useClientModules.ts` | `useClientModules(clientId)` | локально в `features/toggle-client-module` (карточка клиента) |
+| Свой сайт бизнеса | `entities/client-site/model/useClientSite.ts` | `useClientSite(clientId)` (сам опрашивает, пока архив проверяется или сайт выкладывается) | локально в `features/connect-client-site` (вкладка «Сайт») |
+| Статьи своего сайта | `entities/client-site/model/useClientSiteArticles.ts` | `useClientSiteArticles(clientId, refreshKey)` (сам опрашивает, пока выпуск собирается) | локально в `features/client-site-articles` (вкладка «Сайт») |
+| Свои домены сайта | `entities/client-domain/model/useClientDomains.ts` | `useClientDomains(clientId)` (сам опрашивает, пока домен подключается) | локально в `features/connect-client-domain` (вкладка «Сайт») |
 | История бизнеса | `entities/client-history/model/useClientHistory.ts` | `useClientHistory(clientId)` | локально в `widgets/client-history` |
 | Статьи блога | `entities/blog-post/model/useBlogPosts.ts` | `useBlogPosts()`; одна статья — `widgets/blog-post-editor/model/useBlogPostEditor.ts` | локально в `pages/blog-posts` и `widgets/blog-post-editor` |
 | Посещаемость сайта | `entities/site-analytics/model/useTrafficData.ts` | `useTrafficAggregation(period)`, `useTrafficOverview(…)`, `useVisits(…)`, `useVisit(id)` и соседи | локально в `pages/traffic` и `widgets/traffic-*` |
@@ -78,6 +83,18 @@ shared/    переиспользуемое: ui, lib, config, api
 «Настройки → Тарифы»), **задачи** (`entities/task` — задачи, комментарии, файлы),
 **сотрудники** (`entities/user` — исполнители задач и «Настройки → Команда»),
 **платежи** (`entities/payment` — вкладка «Биллинг» карточки бизнеса),
+**модули админки** (`entities/client-module` — включает менеджер после созвона, общая IRP берёт их из реестра клиентов; список модулей и подмодулей не зашит в консоль — его присылает IRP, `GET /module-catalog`),
+**свой сайт бизнеса** (`entities/client-site` + `features/connect-client-site` — вкладка «Сайт»: менеджер загружает zip готовой сборки, например лендинг от другого разработчика, публикует, откатывает и возвращает витрину; тариф не проверяется — решает менеджер;
+версии бывают двух видов — `kind`: «Загрузка» и «Статьи»),
+**статьи своего сайта** (`features/client-site-articles` — блок «Статьи» там же: если в sellup.json архива есть блок
+`articles`, бэкенд сам включает модуль «Статьи сайта» и заводит стартовые статьи черновиками (строка об этом — в отчёте
+версии, видна сразу); статьи пишет и публикует клиент в своей админке, из опубликованных бэкенд собирает выпуск
+`kind: articles` и выкладывает его. В консоли редактора статей нет: сводка (`GET /clients/{id}/site-articles/summary`),
+«Пересобрать статьи» (RolesManageOps) и «Открыть статьи клиента» — та же кнопка `features/open-client-admin`, собранная
+страницей. Публикуются только загрузки; откат идёт к прошлой загрузке с текущими статьями),
+**свой домен сайта** (`entities/client-domain` + `features/connect-client-domain` — там же, под сайтом: менеджер добавляет apple.com
+(галочка «и www»), клиент направляет DNS по подсказке с IP и адресом этого клиента, «Проверить» — бэкенд сверяет DNS, агент выпускает
+сертификат и подключает домен; основной домен становится главным адресом витрины. Статусы DNS и сертификата сводит в один шаг `domainStage`),
 **история бизнеса** (`entities/client-history` — вкладка «История») и
 **вложения** (`entities/attachment` — файлы и картинки в описании задачи;
 загрузка с прогрессом — `features/attachment-upload`, редактор — `features/rich-text-editor`)
@@ -196,6 +213,19 @@ shared/    переиспользуемое: ui, lib, config, api
   `formatDateTimeMoscow` в `shared/lib/time.ts`), а не по поясу браузера.
 - Перемещения в воронке и правки этапов применяются сразу и откатываются при ошибке;
   текст ошибки — `mutationError` в сторе клиентов, показывается полосой в `AppLayout`.
+- **Владелец бизнеса** правится карандашом в шапке карточки (`features/edit-client-owner`,
+  `updateOwner` в сторе → `PATCH /clients/{id}` с `ownerName`/`ownerEmail`/`ownerPhone`, уходят
+  только изменённые). Почта владельца — это и его логин: бэкенд меняет вход в кабинет вместе с
+  карточкой, сбрасывает подтверждение почты и завершает его сессии; почта чужого входа или
+  сотрудника — 409 `EMAIL_TAKEN` («Эта почта уже используется»).
+- **«Открыть админку клиента»** в шапке карточки (`features/open-client-admin`,
+  `POST /clients/{id}/admin-login`): сотрудник входит в админку магазина оператором по
+  одноразовой ссылке, в IRP он отмечен как SellUp и живёт без refresh. Кнопку (и карандаш
+  владельца) видят владелец, администратор и менеджер (RolesManageOps); неактивна без адреса
+  магазина и пока установка не работает (своё чтение `GET /clients/{id}/installation`).
+  Вкладку открываем до запроса — после `await` браузер заблокировал бы всплывающее окно.
+- **Сброс пароля владельца** — кнопка «Отправить ссылку для входа / сброса пароля» в блоке «Доступ
+  клиента» (`POST /clients/{id}/access-invite`): ссылка из письма задаёт новый пароль.
 - **Удаление бизнеса — только владелец** (`DELETE /clients/{id}`, `isOwner` из
   `entities/user`): остальным кнопки в карточке не видно. Удаление мягкое — бизнес и
   его задачи пропадают из интерфейса, строки в базе остаются (`deleted_at`), ключ задач
@@ -300,6 +330,9 @@ shared/    переиспользуемое: ui, lib, config, api
   создании их id собираются и из текста описания (`attachmentIdsInText`) — иначе
   картинки из восстановленного черновика остались бы ничьими.
 
+**Поля пароля — только `PasswordInput` из `shared/ui`** (кнопка «Показать пароль»), не
+голый `<input type="password">`: вход, регистрация, сброс, кабинет, новый сотрудник.
+
 **Все запросы — только через `apiFetch` из `@/shared/api`.** Не вызывайте
 `fetch` напрямую: `apiFetch` подставляет access-токен, на 401 один раз
 обновляет сессию и повторяет запрос, а если сессия кончилась — стирает токены
@@ -335,10 +368,44 @@ shared/    переиспользуемое: ui, lib, config, api
 раздела в `NAV_GROUPS` (так устроен «Лендинг»: «Аналитика» и «Статьи»). Раздел стоит там,
 где первый его пункт; свёрнут он или нет — помнит браузер, в узком меню видны только иконки.
 
-Публичный маршрут один — `/login`. Всё из `APP_ROUTES` вложено в
-`AuthenticatedApp`, который без сессии уводит на
+Публичные маршруты: `/login`, `/signup` (регистрация бизнеса, тариф — `?plan=`),
+`/forgot-password`, `/reset-password` и `/verify-email` (ссылки из писем). Всё из
+`APP_ROUTES` вложено в `RootApp` → `AuthenticatedApp`, который без сессии уводит на
 `/login?from=<куда шёл>`; после входа пользователь возвращается туда.
 Ушёл сам через «Выйти» — на чистый `/login`.
+
+### Кабинет бизнеса
+
+Консоль — это и кабинет бизнесов. Вход один (`/auth/login`), в ответе `user.kind`:
+`staff` — сотрудник SellUp, видит консоль; `client` — человек бизнеса, видит только
+свой кабинет (`pages/cabinet`, данные — `entities/cabinet`, `GET /cabinet/me`).
+Развилка — `app/ui/RootApp.tsx`: у бизнеса нет меню и разделов консоли, любой их
+адрес уводит его на `/`. Сторы консоли (клиенты, задачи…) для него не монтируются.
+Доступ решает бэкенд: токен бизнеса консольные ручки не пускают, а `/cabinet/*` не
+пускает сотрудника — не полагайтесь на то, что кнопку «не видно».
+
+- Регистрация (`features/auth-signup`, `POST /public/signup`) создаёт бизнес лидом в
+  первой колонке воронки, на выбранном тарифе, без пробного периода, и сразу входит.
+  Тарифы — `GET /public/plans` (тарифы лендинга: Старт, Бизнес, Про).
+- Адрес бизнеса (`slug`): из него бэкенд строит адреса магазина и админки по своей
+  схеме (`CLIENT_ROOT_DOMAIN`, `CLIENT_ADMIN_HOST_TEMPLATE`; в проде `<slug>.sellup-system.online`
+  и `admin.<slug>.sellup-system.online`). **Консоль адреса сама не строит** — берёт готовые
+  из `GET /clients/{id}/installation` (`addresses`) и `/cabinet/me`: у внешней установки
+  (магазин, сделанный до платформы) они свои. Подсказка из названия — `slugFromName`,
+  занятость — `GET /public/slugs/{slug}`; правила повторяют `backend/internal/service/slug.go`.
+- Карточка бизнеса — шапка на всю ширину (статус, тариф, цифры, владелец) и вкладки; первая —
+  «Подключение»: установка, доступ, заявка и модули админки карточками с подмодулями. Подмодуль
+  меняется вместе с соседями: в control plane пишется полный выбор модуля
+  (`features/toggle-client-module`), иначе IRP включила бы подмодули по умолчанию.
+- Установка бизнеса — блок «Установка» в карточке (`features/send-client-access/ui/ClientInstallation.tsx`):
+  «Создать установку» ставит задачу агенту ячейки, «Привязать существующую» — адрес админки,
+  сайта и имя установки (`SSO_AUDIENCE` её `irp_back`) для магазина, сделанного не агентом.
+- Письма (подтверждение почты, сброс пароля) шлёт бэкенд, ссылки ведут на эту консоль.
+- Ход подключения в кабинете — те же этапы онбординга, что сотрудники ведут в карточке
+  бизнеса: что отметили там, бизнес видит у себя.
+- «Сменить пароль» в кабинете — `features/change-cabinet-password` (`POST /cabinet/password`,
+  текущий + новый 8–72; неверный текущий — `WRONG_PASSWORD`, другие сессии бэкенд завершает).
+- Кабинет — для людей с телефона: в отличие от консоли (`min-w-[1280px]`) он резиновый.
 
 Состояние интерфейса, которое стоит переживать перезагрузку и быть ссылкой,
 живёт в URL: вкладка карточки клиента (`/clients/:id/:tab`), фильтр по

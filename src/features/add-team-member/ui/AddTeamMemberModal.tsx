@@ -1,6 +1,6 @@
 import { AlertCircle, X } from "lucide-react";
 import { ROLE_LABEL } from "@/entities/user";
-import { ModalOverlay } from "@/shared/ui";
+import { ModalOverlay, PasswordInput } from "@/shared/ui";
 import type { AddTeamMemberController } from "../model/useAddTeamMember";
 
 export function AddTeamMemberModal({ controller }: { controller: AddTeamMemberController }) {
@@ -44,8 +44,8 @@ export function AddTeamMemberModal({ controller }: { controller: AddTeamMemberCo
 
           <div>
             <label className="text-xs font-medium text-ink-600 block mb-1.5">Пароль для входа *</label>
-            <input
-              type="text"
+            <PasswordInput
+              autoComplete="new-password"
               value={draft.password}
               onChange={(e) => patch({ password: e.target.value })}
               placeholder="Не короче 8 символов"

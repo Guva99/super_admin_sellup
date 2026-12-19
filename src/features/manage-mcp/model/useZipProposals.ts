@@ -5,6 +5,7 @@ import { apiFetch } from "@/shared/api";
 interface Proposal {
   id: string;
   pageId: string;
+  design?: boolean;
   expiresAt: string;
   name: string;
 }
@@ -13,6 +14,7 @@ interface Review {
   pages: { pageId: string; title: string; file: string }[];
   changes: { key: string; before: string; after: string }[];
   preview?: string;
+  draftCopied?: boolean;
 }
 
 export function useZipProposals(path: string) {
@@ -26,6 +28,7 @@ export function useZipProposals(path: string) {
   const [waiting, setWaiting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [bundleVersion, setBundleVersion] = useState<number>();
   const [message, setMessage] = useState("");
   const endpoint = path + "/proposals";
   const current = items.find((item) => item.id === id);
@@ -62,6 +65,7 @@ export function useZipProposals(path: string) {
     else query.delete("proposal");
     setParams(query, { replace: true });
     setMessage("");
+    setBundleVersion(undefined);
   }
 
   async function show(pageId: string) {
@@ -82,8 +86,9 @@ export function useZipProposals(path: string) {
   async function decide(action: "accept" | "reject") {
     if (busy || waiting || !current || (action === "accept" && !review)) return;
     if (action === "reject" && !window.confirm("Отклонить этот вариант? Черновик останется без изменений.")) return;
+    if (action === "accept" && review?.proposal.design && !window.confirm("Сохранить HTML и CSS в отдельной сборке ZIP? Опубликованный сайт останется прежним.")) return;
     setBusy(true);
-    const result = await apiFetch<void>(endpoint + "/" + id + "/" + action, { method: "POST" });
+    const result = await apiFetch<{ bundleVersion: number } | undefined>(endpoint + "/" + id + "/" + action, { method: "POST" });
     setBusy(false);
     if (!result.ok) {
       setError("Вариант или черновик изменился. Обновите список и повторите проверку.");
@@ -91,10 +96,13 @@ export function useZipProposals(path: string) {
       return;
     }
     select("");
-    setMessage(action === "accept" ? "Изменения сохранены в черновик. Для публикации откройте ИИ Конструктор в ERP." : "Вариант отклонён.");
+    if (result.data?.bundleVersion) {
+      setBundleVersion(result.data.bundleVersion);
+      setMessage(`Сборка №${result.data.bundleVersion} готова. Опубликованная версия не изменилась.`);
+    } else setMessage(action === "accept" ? "Изменения сохранены в черновик. Для публикации откройте ИИ Конструктор в ERP." : "Вариант отклонён.");
     setRefresh((n) => n + 1);
   }
 
-  return { current, items, review, id, select, decide, busy, waiting, error, message, page, preview, show,
+  return { current, items, review, id, select, decide, busy, waiting, error, message, bundleVersion, page, preview, show,
     reload: () => setRefresh((n) => n + 1) };
 }

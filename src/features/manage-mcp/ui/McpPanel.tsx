@@ -96,7 +96,8 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       {c.zip && (
         <p className="px-5 pb-4 text-xs leading-relaxed text-ink-600">
           {c.zip.editable ? "Можно читать поля редактора и предлагать правки. Принятые изменения сохраняются в черновик." :
-            "Доступно чтение статического текста. Для правок нужны раздел editor в sellup.json и включённый ИИ Конструктор."}
+            "Доступно чтение статического текста. Для правок полей нужны раздел editor в sellup.json и включённый ИИ Конструктор."}
+          {c.zip.design && " Для изменения вёрстки выдайте отдельное разрешение на HTML и CSS."}
           {" "}При замене исходного архива создайте новое подключение.
         </p>
       )}
@@ -141,7 +142,19 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
                   Разрешить предлагать изменения полей
                 </label>
               )}
-              <p className="text-xs text-ink-600">Публикация из чата отключена. {c.prepare && "Варианты доступны здесь семь дней."}</p>
+              {c.zip.design && (
+                <div className="space-y-1">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={c.design} onChange={(e) => c.setDesign(e.target.checked)} />
+                    Редактирование HTML и CSS
+                  </label>
+                  <p className="pl-5 text-xs leading-relaxed text-ink-600">
+                    Чат сможет читать разметку и стили, предлагать новые страницы и блоки.
+                    После вашего одобрения появится отдельная сборка ZIP. Скрипты менять нельзя.
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-ink-600">Публикация из чата отключена. {(c.prepare || c.design) && "Варианты доступны здесь семь дней."}</p>
             </fieldset>
           ) : c.site ? (
             <fieldset className="space-y-2 rounded-lg bg-ink-50 p-3 text-sm">
@@ -205,7 +218,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
       {c.error && <p role="alert" className="px-5 pb-4 text-sm text-red-600">{c.error}</p>}
       {c.loading && <p className="px-5 pb-4 text-xs text-ink-500">Загружаем подключения…</p>}
       {c.project && c.state === "ready" && !c.editing && !c.secret && !c.list.length && <p className="px-5 pb-5 text-xs text-ink-500">Подключений пока нет. Нажмите «Подключить», чтобы выбрать права и создать ключ.</p>}
-      {c.zip?.editable && !c.editing && !c.secret && (
+      {(c.zip?.editable || c.zip?.design) && !c.editing && !c.secret && (
         <ZipProposals key={c.list.filter((item) => !item.revokedAt).map((item) => item.id).join(",")} path={c.path} />
       )}
       {(c.zip ? zipKeys : showArchive ? [...otherKeys, ...zipKeys] : otherKeys).map((item) => {

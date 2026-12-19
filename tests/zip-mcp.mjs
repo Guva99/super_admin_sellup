@@ -59,7 +59,7 @@ try {
     if (path === "/test.js") return route.fulfill({ body: script, contentType: "application/javascript" });
     if (path === "/mcp-connections") return json({ items: [connection], oauth: true });
     if (path === card && req.method() === "GET") return json({ items: [], state: "ready", oauth: true,
-      zip: { readScope: editable ? connection.scopes[0] : "site:zip:client:tenant:upload:custom:chef.test", version: 3, host: "chef.test", editable, mode: "custom" } });
+      zip: { readScope: editable ? connection.scopes[0] : "site:zip:client:tenant:upload:custom:chef.test", version: 3, host: "chef.test", design: true, editable, mode: "custom" } });
     if (path === card && req.method() === "POST") {
       requestBody = req.postDataJSON();
       return json({ connection, token: "fake-fixture" });
@@ -70,11 +70,12 @@ try {
     }
     if (path === card + "/proposals") return json(accepted ? [] : [proposal]);
     if (path === card + "/proposals/p1") return json({ proposal,
-      changes: [{ key: "shared/header/title/text", before: "Меню", after: "Новое меню" }],
+      changes: proposal.design ? [{key: "1 · index.html", before: "<div>Old</div>", after: "<section>Layout</section>"}] : [{ key: "shared/header/title/text", before: "Меню", after: "Новое меню" }],
       pages: [{ pageId: "home", title: "Главная", file: "index.html" }, { pageId: "more", title: "Ещё", file: "more.html" }],
       preview: url.search ? "<h1>Новое меню</h1><script>document.body.innerText='bad'</script>" : "" });
     if (path === card + "/proposals/p1/accept" && req.method() === "POST") {
       accepted = true;
+      if (proposal.design) return json({ bundleVersion: 18 });
       return route.fulfill({ status: 204 });
     }
     return route.abort();
@@ -87,7 +88,8 @@ try {
   await click("Подключить");
   await page.getByLabel("Название подключения").fill("Chef");
   await page.getByLabel("Адрес возврата OAuth").fill(connection.redirectUri);
-  await page.getByRole("checkbox").check();
+  assert.equal(await page.getByLabel("Редактирование HTML и CSS").isChecked(), false);
+  await page.getByLabel("Разрешить предлагать изменения полей").check();
   await click("Создать подключение ChatGPT");
   await page.getByText("fake-fixture").waitFor();
   assert.deepEqual(requestBody.scopes, connection.scopes);
@@ -118,18 +120,50 @@ try {
   await open();
   await click("Подключить");
   await click("Ключ Bearer");
-  assert.equal(await page.getByRole("checkbox").count(), 0);
+  assert.equal(await page.getByRole("checkbox").count(), 1);
+  assert.equal(await page.getByLabel("Редактирование HTML и CSS").isChecked(), false);
   await page.getByLabel("Название подключения").fill("Reader");
   await click("Создать ключ");
   await page.getByText("fake-fixture").waitFor();
   assert.deepEqual(requestBody.scopes, ["site:zip:client:tenant:upload:custom:chef.test"]);
   assert.equal(requestBody.redirectUri, "");
+  accepted = false;
+  proposal.design = true;
+  proposal.pageId = "index.html";
+  await open();
+  await click("Подключить");
+  await click("Ключ Bearer");
+  await page.getByLabel("Название подключения").fill("Design");
+  await page.getByLabel("Редактирование HTML и CSS").check();
+  await click("Создать ключ");
+  await page.getByText("fake-fixture").waitFor();
+  assert.deepEqual(requestBody.scopes, ["site:zip:client:tenant:upload:custom:chef.test", "zip:design"]);
+  await click("Ключ сохранён");
+  await page.getByRole("button", { name: /index.html · Chef/ }).click();
+  await page.getByText("<section>Layout</section>", { exact: true }).waitFor();
+  await click("Главная · index.html");
+  await click("Телефон · 390");
+  assert.equal((await page.locator("iframe").boundingBox()).width, 390);
+  await checkWidth();
+  await click("Компьютер · 1440");
+  assert.equal((await page.locator("iframe").boundingBox()).width, 1440);
+  await checkWidth();
+  await click("По ширине");
+  if (process.env.ZIP_QA_DIR) await page.screenshot({path: resolve(process.env.ZIP_QA_DIR,"design.png"),fullPage:true});
+  page.once("dialog", (d) => d.dismiss());
+  await click("Сохранить отдельную сборку ZIP");
+  assert.equal(accepted, false);
+  page.once("dialog", (d) => d.accept());
+  await click("Сохранить отдельную сборку ZIP");
+  await page.getByText(/Сборка №18 готова/).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Открыть сборки сайта" }).getAttribute("href"), "/clients/client/site");
+  assert.ok(accepted);
   const auth = new URLSearchParams({ client_id: "test", redirect_uri: connection.redirectUri });
   await page.goto("https://console.test/integrations?mcp=" + encodeURIComponent(auth.toString()));
   await page.getByText("Разрешить доступ к сайту из ZIP?").waitFor();
   await page.getByText(/ZIP · chef.test/).waitFor();
   assert.deepEqual(errors, []);
-  console.log("ZIP Console passed: OAuth, Bearer, review, sandbox, 1280/360, acceptance, revoke, consent");
+  console.log("ZIP Console passed: OAuth, Bearer, review, sandbox, 1280/360, design 390/1440, acceptance, revoke, consent");
 } finally {
   await browser.close();
 }

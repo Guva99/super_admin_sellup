@@ -21,7 +21,7 @@ export const scopes = Object.keys(permissions) as Scope[];
 const initial: Scope[] = ["analytics:read", "articles:read"];
 type SiteState = "zip_pending" | "confirm" | "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
 interface Connections {
-  zip?: { host: string; version: number; editable: boolean; readScope: string; mode: "custom" | "hybrid" };
+  zip?: { host: string; version: number; editable: boolean; design?: boolean; readScope: string; mode: "custom" | "hybrid" };
   items: Connection[];
   state?: SiteState;
   oauth?: boolean;
@@ -45,6 +45,7 @@ export function permissionName(scope: string) {
     const [, , , , , mode, host] = scope.split(":");
     return `ZIP · ${host} · ${mode?.endsWith("-editor") ? "поля страниц и черновики" : "чтение страниц"}`;
   }
+  if (scope === "zip:design") return "Чтение и редактирование HTML и CSS через согласование";
   if (scope === "zip:prepare") return "Предлагать изменения полей без публикации";
   if (scope === "site:images") return "Загрузка изображений из ChatGPT в медиатеку";
   if (scope === "site:prepare") return "Подготовка вариантов и проверка вёрстки";
@@ -59,6 +60,7 @@ export function useMcp(projectId?: string) {
   const [state, setState] = useState<SiteState>();
   const [revision, setRevision] = useState(0);
   const [images, setImages] = useState(false);
+  const [design, setDesign] = useState(false);
   const [prepare, setPrepare] = useState(false);
   const [release, setRelease] = useState(false);
   const [siteEndpoint, setSiteEndpoint] = useState("");
@@ -165,6 +167,7 @@ export function useMcp(projectId?: string) {
   function resetSiteAccess() {
     setBearer(false);
     setPrepare(false);
+    setDesign(false);
     setImages(false);
     setRelease(false);
     setRedirect("");
@@ -180,6 +183,7 @@ export function useMcp(projectId?: string) {
     const siteScopes = [zip ? zip.readScope : "site:read"];
     if (zip) {
       if (zip.editable && prepare) siteScopes.push("zip:prepare");
+      if (zip.design && design) siteScopes.push("zip:design");
     } else {
       if (prepare) siteScopes.push("site:prepare");
       if (prepare && chatGPT && images) siteScopes.push("site:images");
@@ -226,7 +230,7 @@ export function useMcp(projectId?: string) {
 
   return { project, path, zip, state, retry, connect, bearer, requireOAuth,
     switchAuth: (enabled: boolean) => { setBearer(enabled); setImages(false); setRelease(false); setRedirect(""); setError(""); },
-    prepare, images, setImages, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
+    prepare, design, setDesign, images, setImages, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
     setPrepare: (enabled: boolean) => { setPrepare(enabled); setImages(false); setRelease(false); },
     setRedirect: (url: string) => { setRedirect(url); setImages(false); setRelease(false); },
     setSite: (enabled: boolean) => { resetSiteAccess(); setSite(enabled); setError(""); },

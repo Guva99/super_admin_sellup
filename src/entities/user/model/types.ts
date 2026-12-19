@@ -49,5 +49,9 @@ export const canEditBlog = canManageTeam;
 export const canManageClientModules = (roleKey: string | undefined): boolean =>
   roleKey === "OWNER" || roleKey === "ADMIN" || roleKey === "MANAGER";
 
+/** Состав совпадает с ZIPProjectRoles в Control Plane. */
+export const canManageZIPProject = (roleKey: string | undefined): boolean =>
+  canManageTeam(roleKey) || roleKey === "DEVELOPER";
+
 /** Владелец: удаление бизнеса и переименование ключа задач — только он. */
 export const isOwner = (roleKey: string | undefined): boolean => roleKey === "OWNER";

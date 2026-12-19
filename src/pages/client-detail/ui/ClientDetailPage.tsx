@@ -2,8 +2,8 @@ import { ArrowLeft, ExternalLink, Mail, Phone, Plus } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ClientAvatar, CLIENT_NICHE_LABEL, StatusBadge, useClient, type Client } from "@/entities/client";
 import { useSession } from "@/entities/session";
-import { canManageTeam } from "@/entities/user";
-import { McpPanel, useMcp } from "@/features/manage-mcp";
+import { canManageTeam, canManageZIPProject } from "@/entities/user";
+import { McpPanel, useMcp, ProvisionZip, useProvisionZip } from "@/features/manage-mcp";
 import { TaskPriorityIcon, useTasks, type Task } from "@/entities/task";
 import { DeleteClientButton } from "@/features/delete-client";
 import { EditClientOwnerButton, useEditClientOwner } from "@/features/edit-client-owner";
@@ -55,7 +55,8 @@ export default function ClientDetailPage() {
   const navigate = useNavigate();
   const client = useClient(clientId);
   const { user } = useSession();
-  const canManageMcp = canManageTeam(user?.roleKey);
+  const staffMcp = canManageTeam(user?.roleKey);
+  const canManageMcp = staffMcp || canManageZIPProject(user?.roleKey);
   const { tasks, updateTask, deleteTask } = useTasks();
   const { openCreateTask } = useUiActions();
   const { updateStep, addStepToTasks, removeStepFromTasks } = useOnboardingActions();
@@ -126,7 +127,8 @@ export default function ClientDetailPage() {
         )}
         {activeTab === "site" && <ClientSiteTab client={client} modules={modules} />}
         {activeTab === "mcp" && (canManageMcp
-          ? <ClientMcpTab key={client.id} projectId={client.id} />
+          ? (staffMcp ? <ClientMcpTab key={client.id} projectId={client.id} />
+            : <ZipSetup key={client.id} projectId={client.id} allowOperator={false} />)
           : <p role="alert" className="text-sm text-ink-600">Управлять MCP могут владелец и администратор Console.</p>)}
         {activeTab === "overview" && <ClientOverview client={client} />}
         {activeTab === "onboarding" && (
@@ -156,9 +158,25 @@ export default function ClientDetailPage() {
 }
 
 // Ключ по клиенту сбрасывает форму и одноразовый секрет при смене карточки.
+function ZipSetup({ projectId, allowOperator }: { projectId: string; allowOperator: boolean }) {
+  const controller = useProvisionZip(projectId, allowOperator);
+  return <ProvisionZip controller={controller} />;
+}
+
 function ClientMcpTab({ projectId }: { projectId: string }) {
   const controller = useMcp(projectId);
-  return <div className="max-w-5xl"><McpPanel controller={controller} /></div>;
+  if (!controller.zip) return <div className="max-w-5xl"><McpPanel controller={controller} /></div>;
+  return (
+    <div className="max-w-5xl space-y-4">
+      <ZipSetup projectId={projectId} allowOperator />
+      {controller.list.length > 0 && (
+        <details open={new URLSearchParams(location.search).has("proposal")}>
+          <summary className="mb-3 cursor-pointer text-sm text-ink-600">Служебные подключения Console</summary>
+          <McpPanel controller={controller} />
+        </details>
+      )}
+    </div>
+  );
 }
 
 /** Вкладка «Сайт»: хук живёт здесь, чтобы опрос шёл только пока вкладка открыта. */

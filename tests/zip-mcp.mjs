@@ -12,13 +12,17 @@ const fixture = `
 import {createRoot} from "react-dom/client";
 import {BrowserRouter} from "react-router-dom";
 import {SessionProvider} from "@/entities/session";
-import {McpPanel,useMcp} from "@/features/manage-mcp";
+import {McpPanel,useMcp,ProvisionZip,useProvisionZip} from "@/features/manage-mcp";
 import "./index.css";
+function Setup() {
+  const c=useProvisionZip("client",false);
+  return <ProvisionZip controller={c}/>;
+}
 function Card() {
   const c=useMcp(location.pathname==="/integrations"?undefined:"client");
   return <main className="mx-auto max-w-5xl p-4"><McpPanel controller={c} /></main>
 }
-createRoot(document.querySelector("#root")).render(<BrowserRouter><SessionProvider><Card/></SessionProvider></BrowserRouter>);
+createRoot(document.querySelector("#root")).render(<BrowserRouter><SessionProvider>{location.pathname==="/setup"?<Setup/>:<Card/>}</SessionProvider></BrowserRouter>);
 `;
 const built = await build({
   configFile: false, logLevel: "error", resolve: { alias: { "@": resolve("src") } },
@@ -58,6 +62,10 @@ try {
         css + '</style><div id="root"></div><script type="module" src="/test.js"></script>' });
     if (path === "/test.js") return route.fulfill({ body: script, contentType: "application/javascript" });
     if (path === "/mcp-connections") return json({ items: [connection], oauth: true });
+    if (path === "/clients/client/zip-mcp" && req.method() === "POST") {
+      requestBody = req.postDataJSON();
+      return json({ ...requestBody, url:"https://admin.test/zip-mcp", expiresAt:"2030-01-01" });
+    }
     if (path === card && req.method() === "GET") return json({ items: [], state: "ready", oauth: true,
       zip: { readScope: editable ? connection.scopes[0] : "site:zip:client:tenant:upload:custom:chef.test", version: 3, host: "chef.test", design: true, editable, mode: "custom" } });
     if (path === card && req.method() === "POST") {
@@ -83,6 +91,13 @@ try {
   const click = (name) => page.getByRole("button", { name, exact: true }).click();
   const open = () => page.goto("https://console.test/clients/client/mcp");
   const checkWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.goto("https://console.test/setup");
+  await page.getByLabel("Название подключения").fill("Chef");
+  assert.equal(await page.getByRole("checkbox").count(), 1);
+  await click("Создать подключение");
+  await page.getByRole("link", {name:"https://admin.test/zip-mcp"}).waitFor();
+  assert.deepEqual(requestBody, {name:"Chef", redirectUri:connection.redirectUri, operator:false, release:false});
+  assert.equal(await page.getByText("fake-fixture").count(), 0);
   await open();
   await page.getByText("https://console.test/mcp/zip").waitFor();
   await click("Подключить");

@@ -8,7 +8,7 @@ import {
   type SiteState,
 } from "@/entities/client-site";
 import { useSession } from "@/entities/session";
-import { canManageClientModules } from "@/entities/user";
+import { canManageZIPProject } from "@/entities/user";
 import { describeApiError, type Result } from "@/shared/api";
 
 /** Как на бэкенде (sitebundle.MaxArchiveBytes): больше — и пробовать незачем. */
@@ -59,7 +59,7 @@ export function archiveError(file: File): string | null {
 export function useConnectClientSite(client: Client): ConnectClientSiteController {
   const { site, isLoading, error, apply, reload } = useClientSite(client.id);
   const { user } = useSession();
-  const canEdit = canManageClientModules(user?.roleKey);
+  const canEdit = canManageZIPProject(user?.roleKey);
   const [installation, setInstallation] = useState<InstallationDto | null>(null);
   const [upload, setUpload] = useState<SiteUpload | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

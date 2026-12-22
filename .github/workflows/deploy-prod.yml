@@ -1,0 +1,72 @@
+name: Production
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Build
+        env:
+          CONSOLE_BASE_PATH: /
+          VITE_API_URL: https://api.sellup-system.online
+        run: pnpm exec vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: console-dist
+          path: dist
+          retention-days: 7
+
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: console-dist
+          path: dist
+      - name: Deploy production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOST: ${{ secrets.PROD_HOST }}
+          USERNAME: ${{ secrets.PROD_USER }}
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.PROD_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          target="${USERNAME:?}@${HOST:?}"
+          opts=(-o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15)
+          test -s dist/index.html
+          dest=/var/www/console.sellup-system.online
+          ssh "${opts[@]}" "$target" "test -w '$dest' && command -v rsync"
+          transport="ssh ${opts[*]}"
+          rsync -rt --chmod=D755,F644 -e "$transport" --exclude=/index.html dist/ "$target:$dest/"
+          rsync -rt --checksum --chmod=F644 -e "$transport" dist/index.html "$target:$dest/"
+          curl -fsS --max-time 30 "https://console.sellup-system.online/?release=$GITHUB_SHA" | cmp - dist/index.html

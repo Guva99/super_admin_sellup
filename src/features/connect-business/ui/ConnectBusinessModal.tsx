@@ -1,6 +1,7 @@
 import { X, Plus, Trash2, GripVertical, ChevronDown, ChevronUp, AlertCircle, Loader2 } from "lucide-react";
 import type { ClientNiche } from "@/entities/client";
 import { CLIENT_NICHE_LABEL } from "@/entities/client";
+import { formatPlanPrice } from "@/entities/plan";
 import { ModalOverlay } from "@/shared/ui";
 import type { ConnectBusinessController } from "../model/useConnectBusiness";
 
@@ -95,7 +96,7 @@ export function ConnectBusinessModal({ controller }: { controller: ConnectBusine
                 {!selectedPlan && <option value="">— Выберите тариф —</option>}
                 {plans.map((plan) => (
                   <option key={plan.id} value={plan.id}>
-                    {!plan.isCustom ? `${plan.name} — ${plan.price.toLocaleString("ru-RU")} ₽/мес` : plan.price > 0 ? `${plan.name} — от ${plan.price.toLocaleString("ru-RU")} ₽/мес` : plan.name}
+                    {plan.name} — {formatPlanPrice(plan)}
                   </option>
                 ))}
               </select>
@@ -121,7 +122,7 @@ export function ConnectBusinessModal({ controller }: { controller: ConnectBusine
                   min="0"
                   value={draft.customPrice}
                   onChange={(e) => patch({ customPrice: e.target.value })}
-                  placeholder="0"
+                  placeholder="Согласованная сумма"
                   className="w-full px-3 py-2 text-sm border border-brand-200 rounded-lg outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-50 transition-colors placeholder:text-ink-300 bg-brand-50/30"
                 />
               </div>

@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, Circle, CircleDot, ExternalLink, Loader2, LogOut, Mail, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { cabinetApi, useCabinet, type CabinetOverview, type CabinetStage, type CabinetStep } from "@/entities/cabinet";
+import { cabinetApi, formatChatChannels, useCabinet, type CabinetOverview, type CabinetStage, type CabinetStep } from "@/entities/cabinet";
 import { useSession } from "@/entities/session";
 import { ChangeCabinetPasswordForm, useChangeCabinetPassword } from "@/features/change-cabinet-password";
 import { describeApiError } from "@/shared/api";
@@ -115,7 +115,14 @@ function Overview({ overview }: { overview: CabinetOverview }) {
           {plan ? (
             <>
               <p className="text-base font-semibold text-ink-900">{plan.name}</p>
-              {plan.monthlyPrice != null && <p className="text-sm text-ink-600">{formatAmount(plan.monthlyPrice)} в месяц</p>}
+              {plan.monthlyPrice != null ? (
+                <p className="text-sm text-ink-600">{formatAmount(plan.monthlyPrice)} в месяц</p>
+              ) : plan.code === "pro" && (
+                <p className="text-sm text-ink-600">Индивидуально</p>
+              )}
+              {!!plan.chatChannels?.length && (
+                <p className="text-sm text-ink-600 mt-2">Доступны для подключения через менеджера — {formatChatChannels(plan.chatChannels)}</p>
+              )}
               <p className="text-[11px] text-ink-400 mt-3">
                 Первый счёт выставим после согласования запуска. Сменить тариф можно через менеджера.
               </p>

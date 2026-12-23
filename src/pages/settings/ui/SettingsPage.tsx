@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2, GripVertical, Info, Pencil } from "lucide-react";
 import { useOnboardingTemplate } from "@/entities/onboarding-template";
-import { usePlans } from "@/entities/plan";
+import { formatPlanPrice, usePlans } from "@/entities/plan";
 import { usePlanForm, PlanFormModal } from "@/features/edit-plan";
 import { useAddTeamMember, AddTeamMemberModal } from "@/features/add-team-member";
 import { useSession } from "@/entities/session";
@@ -87,10 +87,11 @@ export default function SettingsPage() {
                 <div className="flex items-start gap-3">
                   <div className="text-right">
                     <p className="text-sm font-semibold text-ink-900 font-mono">
-                      {!plan.isCustom ? `${plan.price.toLocaleString("ru-RU")} ₽/мес` : plan.price > 0 ? `от ${plan.price.toLocaleString("ru-RU")} ₽/мес` : "Цена для каждого клиента"}
+                      {formatPlanPrice(plan)}
                     </p>
                     {plan.isCustom && plan.price > 0 && <p className="text-xs text-ink-400 mt-0.5">базовая, меняется при подключении</p>}
-                    {plan.setupPrice > 0 && <p className="text-xs text-ink-400 mt-0.5">+{plan.setupPrice.toLocaleString("ru-RU")} ₽ разово</p>}
+                    {plan.code === "pro" && <p className="text-xs text-ink-400 mt-0.5">Интеграция по итогам анализа</p>}
+                    {plan.setupPrice > 0 && plan.code !== "pro" && <p className="text-xs text-ink-400 mt-0.5">{plan.code === "start" || plan.code === "business" ? "от " : "+"}{plan.setupPrice.toLocaleString("ru-RU")} ₽ разово</p>}
                   </div>
                   <button
                     onClick={() => planForm.openEdit(plan)}

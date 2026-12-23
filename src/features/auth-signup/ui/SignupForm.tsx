@@ -1,4 +1,5 @@
 import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { formatChatChannels } from "@/entities/cabinet";
 import { formatAmount } from "@/shared/lib";
 import { PasswordInput } from "@/shared/ui";
 import type { SignupController, SlugState } from "../model/useSignup";
@@ -25,6 +26,7 @@ export function SignupForm({ controller }: { controller: SignupController }) {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {plans.map((plan) => {
             const selected = plan.code === fields.planCode;
+            const channels = formatChatChannels(plan.features);
             return (
               <label
                 key={plan.code}
@@ -42,10 +44,14 @@ export function SignupForm({ controller }: { controller: SignupController }) {
                 />
                 <span className="block text-sm font-semibold text-ink-900">{plan.name}</span>
                 <span className="block text-xs text-ink-500 mt-0.5 min-h-[2rem]">{plan.description}</span>
-                <span className="block text-sm font-semibold text-ink-900 mt-2">{formatAmount(plan.price)} / мес</span>
-                <span className="block text-[11px] text-ink-500">
-                  Подключение: {plan.setupOnRequest ? "индивидуально" : formatAmount(plan.setupPrice)}
+                <span className="block text-sm font-semibold text-ink-900 mt-2">
+                  {plan.isCustom || plan.price == null ? "Индивидуально" : `${formatAmount(plan.price)}/мес`}
                 </span>
+                {plan.isCustom && <span className="block text-xs text-ink-500">Рассчитаем под ваш проект</span>}
+                <span className="block text-[11px] text-ink-500">
+                  Интеграция {plan.setupOnRequest ? "по итогам анализа" : `от ${formatAmount(plan.setupPrice)}`}
+                </span>
+                {channels && <span className="block text-xs text-ink-600 mt-2">Чат на сайте, {channels}</span>}
                 {selected && <Check size={14} className="absolute top-3 right-3 text-brand-500" />}
               </label>
             );

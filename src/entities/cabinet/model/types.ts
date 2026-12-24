@@ -4,7 +4,8 @@ export interface PublicPlan {
   code: string;
   name: string;
   description: string;
-  price: number;
+  price: number | null;
+  isCustom: boolean;
   setupPrice: number;
   /** «Индивидуально»: setupPrice не настоящая цена. */
   setupOnRequest: boolean;
@@ -54,7 +55,7 @@ export interface CabinetOverview {
     slug: string | null;
     createdAt: string;
   };
-  plan: { name: string; code: string | null; monthlyPrice: number | null } | null;
+  plan: { name: string; code: string | null; monthlyPrice: number | null; chatChannels?: string[] } | null;
   onboardingSteps: CabinetStep[];
   /** Есть, когда у бизнеса выбран адрес. */
   addresses?: { storefront: string; admin: string };

@@ -177,6 +177,88 @@ try {
   await page.goto("https://console.test/integrations?mcp=" + encodeURIComponent(auth.toString()));
   await page.getByText("Разрешить доступ к сайту из ZIP?").waitFor();
   await page.getByText(/ZIP · chef.test/).waitFor();
+  // The same card can represent an existing ERP. All origins below are
+  // intercepted in this browser context, including the confirmation popup.
+  const host = "shop.example", adminOrigin = "https://admin.shop.example";
+  let state = "unconfigured", mismatched = true;
+  const challenge = "a".repeat(43), proof = "b".repeat(64);
+  // Set ERP_BUILD_DIR to the built Next app to exercise both real UIs.
+  const erpBuild = process.env.ERP_BUILD_DIR;
+  const user = { id:"fixture", role:"admin", email:"editor@shop.example", firstName:"Editor", lastName:"Test" };
+  if (erpBuild) {
+    await page.context().addInitScript(({ adminOrigin, user }) => {
+      if (location.origin !== adminOrigin) return;
+      localStorage.setItem("irp_admin_access_token", "fixture");
+      localStorage.setItem("irp_admin_user", JSON.stringify(user));
+    }, {adminOrigin, user});
+  }
+  await page.context().route("**/*", route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.origin !== adminOrigin) return route.abort();
+    if (erpBuild) {
+      const respond = data => route.fulfill({ json:{ success:true, data } });
+      if (url.pathname === "/mcp") return route.fulfill({path:resolve(erpBuild,"server/app/mcp.html")});
+      if (url.pathname.startsWith("/_next/static/")) return route.fulfill({path:resolve(erpBuild,url.pathname.slice(7))});
+      if (url.pathname === "/api-backend/api/v1/auth/me") return respond(user);
+      if (url.pathname === "/api-backend/admin/v1/site/studio/mcp-config")
+        return respond({adminOrigin, consoleOrigin:"https://console.test", storefrontOrigin:"https://" + host});
+      if (url.pathname === "/api-backend/admin/v1/site/studio/mcp-confirm") {
+        assert.deepEqual(req.postDataJSON(), {expectedAdmin:user.id, challenge});
+        return respond({admin:user.id, proof});
+      }
+      return route.abort();
+    }
+    if (route.request().url() !== adminOrigin + "/mcp") return route.abort();
+    return route.fulfill({ contentType: "text/html", body: `<script>
+      window.addEventListener("message", e => {
+        if (e.origin !== "https://console.test" || e.data.type !== "crystal:challenge") return;
+        opener.postMessage({type:"crystal:approved", challenge:e.data.challenge, admin:"fixture", proof:"${proof}"},e.origin);
+      });
+      opener.postMessage({type:"crystal:ready"},"https://console.test");
+    </script>` });
+  });
+  await page.route("https://console.test" + card + "**", async route => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    if (path === card + "/pair") return route.fulfill({json:{challenge, host, adminOrigin:mismatched ? "https://other.example" : adminOrigin}});
+    if (path === card + "/confirm") {
+      assert.deepEqual(req.postDataJSON(), {challenge, proof, admin:"fixture"});
+      state = "ready";
+      return route.fulfill({status:204});
+    }
+    if (req.method() === "GET") return route.fulfill({json:{items:[], state, host, adminOrigin, oauth:true}});
+    requestBody = req.postDataJSON();
+    return route.fulfill({json:{connection:{...connection,scopes:["site:read:shop.example:fixture"]},token:"fake-store"}});
+  });
+  await open();
+  await page.getByText("MCP для магазина не настроен").waitFor();
+  assert.equal(await page.getByText(/загрузите и запустите архив/i).count(),0);
+  state = "confirm";
+  await click("Проверить снова");
+  await page.getByText("MCP для shop.example").waitFor();
+  await click("Подключить");
+  await page.getByText(/Не удалось подтвердить вход/).waitFor();
+  assert.equal(state,"confirm");
+  mismatched = false;
+  const erpPopup = page.waitForEvent("popup");
+  await click("Подключить");
+  const erp = await erpPopup;
+  if (erpBuild) {
+    erp.on("pageerror", e => errors.push(e.message));
+    erp.setDefaultTimeout(8000);
+    await erp.getByText(user.email).waitFor();
+    await erp.getByText("SellUp Console · " + host).waitFor();
+    await erp.getByRole("button", {name:"Подтвердить вход"}).click();
+  }
+  await page.getByLabel("Название подключения").fill("Store");
+  await page.getByLabel("Адрес возврата OAuth").fill(connection.redirectUri);
+  await page.getByLabel(/Разрешить предлагать варианты/).check();
+  await page.getByLabel(/Загружать изображения/).check();
+  await page.getByLabel(/Подтверждать публикацию/).check();
+  await click("Создать подключение ChatGPT");
+  await page.getByText("fake-store").waitFor();
+  assert.equal(requestBody.host,host);
+  assert.deepEqual(requestBody.scopes,["site:read","site:prepare","site:images","site:release"]);
+  console.log("Storefront passed: existing deployment, changed ERP refusal, popup, OAuth, images, prepare and release");
   assert.deepEqual(errors, []);
   console.log("ZIP Console passed: OAuth, Bearer, review, sandbox, 1280/360, design 390/1440, acceptance, revoke, consent");
 } finally {

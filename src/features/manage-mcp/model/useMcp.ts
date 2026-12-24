@@ -21,6 +21,8 @@ export const scopes = Object.keys(permissions) as Scope[];
 const initial: Scope[] = ["analytics:read", "articles:read"];
 type SiteState = "zip_pending" | "confirm" | "ready" | "inactive" | "unlinked" | "unsupported" | "unconfigured";
 interface Connections {
+  host?: string;
+  adminOrigin?: string;
   zip?: { host: string; version: number; editable: boolean; design?: boolean; readScope: string; mode: "custom" | "hybrid" };
   items: Connection[];
   state?: SiteState;
@@ -50,7 +52,11 @@ export function permissionName(scope: string) {
   if (scope === "site:images") return "Загрузка изображений из ChatGPT в медиатеку";
   if (scope === "site:prepare") return "Подготовка вариантов и проверка вёрстки";
   if (scope === "site:release") return "Подтверждение публикации и отката в ChatGPT";
-  if (scope.startsWith("site:read:")) return "Crystal DEV · страницы, черновики и история";
+  if (scope.startsWith("site:read:")) {
+    const parts = scope.split(":");
+    const site = parts.length === 4 ? parts[2] : "Crystal DEV";
+    return `${site} · страницы, черновики и история`;
+  }
   return permissions[scope as Scope] ?? "Неизвестное право";
 }
 
@@ -63,6 +69,8 @@ export function useMcp(projectId?: string) {
   const [design, setDesign] = useState(false);
   const [prepare, setPrepare] = useState(false);
   const [release, setRelease] = useState(false);
+  const [host, setHost] = useState("");
+  const [adminOrigin, setAdminOrigin] = useState("");
   const [siteEndpoint, setSiteEndpoint] = useState("");
   const [zip, setZip] = useState<Connections["zip"]>();
   const [crystal, setCrystal] = useState(false);
@@ -94,7 +102,7 @@ export function useMcp(projectId?: string) {
     const controller = new AbortController();
     pairing.current = controller;
     try {
-      await confirmErp(path, controller.signal);
+      await confirmErp(path, controller.signal, adminOrigin, host);
       if (controller.signal.aborted) return;
       retry();
       setEditing(true);
@@ -116,6 +124,8 @@ export function useMcp(projectId?: string) {
         setOauth(data.oauth === true);
         setZip(data.zip);
         setCrystal(project ? data.state === "ready" && !data.zip : data.crystal === true);
+        setHost(data.host ?? "");
+        setAdminOrigin(data.adminOrigin ?? "");
         setSiteEndpoint(data.siteEndpoint ?? "");
         setState(data.state);
         if (project && data.state !== "ready") setEditing(false);
@@ -190,14 +200,14 @@ export function useMcp(projectId?: string) {
       if (prepare && chatGPT && release) siteScopes.push("site:release");
     }
     const result = await apiFetch<{ connection: Connection; token: string }>(path, {
-      method: "POST", body: { name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
+      method: "POST", body: { ...(project && !zip ? { host } : {}), name: name.trim(), scopes: site ? siteScopes : selected, redirectUri: redirect.trim() },
     });
     setBusy(false);
     if (!result.ok && zip && (result.error.status === 403 || result.error.status === 422)) {
       return setError("Проверьте права, название и адрес возврата. Если меняли архив, обновите карточку клиента.");
     }
     if (!result.ok) return setError(project && result.error.status === 403
-      ? "ERP не подтвердила доступ. Проверьте права администратора Crystal и связь с ERP."
+      ? "Обновите карточку. Проверьте права администратора ERP, режим конструктора и доступность редактора сайта."
       : describeApiError(result.error));
     setList([result.data.connection, ...list]);
     setCopied("");
@@ -228,7 +238,7 @@ export function useMcp(projectId?: string) {
     }
   }
 
-  return { project, path, zip, state, retry, connect, bearer, requireOAuth,
+  return { project, path, zip, host, state, retry, connect, bearer, requireOAuth,
     switchAuth: (enabled: boolean) => { setBearer(enabled); setImages(false); setRelease(false); setRedirect(""); setError(""); },
     prepare, design, setDesign, images, setImages, release, setRelease, chatGPT, crystal, site, oauth, redirect, clientId, query, client, approve,
     setPrepare: (enabled: boolean) => { setPrepare(enabled); setImages(false); setRelease(false); },

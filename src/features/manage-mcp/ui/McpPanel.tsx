@@ -7,17 +7,18 @@ const primary = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-b
 const secondary = "inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-2 text-xs font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50";
 
 const unavailable = {
-  unsupported: ["Нет активного сайта для подключения", "Для сайта из ZIP загрузите и запустите архив во вкладке «Сайт». Затем проверьте подключение снова."],
+  unsupported: ["Не удалось определить сайт", "Проверьте адреса сайта и админки во вкладке «Подключение». Для проекта из ZIP проверьте выпуск во вкладке «Сайт»."],
   zip_pending: ["Сборка ZIP недоступна", "Проверьте во вкладке «Сайт», что выпуск завершён и архив доступен. Затем обновите данные."],
   inactive: ["Доступ к магазину приостановлен", "Проверьте статус магазина и срок подписки во вкладке «Биллинг»."],
-  unconfigured: ["Подключение пока не настроено", "Обратитесь к администратору сервера для настройки связи Console с Crystal на DEV."],
+  unconfigured: ["MCP для магазина не настроен", "Администратору сервера нужно сверить адреса сайта и ERP и включить MCP для этой установки. Повторно привязывать магазин не нужно."],
   unlinked: ["Учётная запись не привязана", "Войдите под связанной учётной записью Console или попросите владельца проверить привязку к администратору ERP."],
 };
 
 export function McpPanel({ controller: c }: { controller: ReturnType<typeof useMcp> }) {
   const zipKeys = c.list.filter((item) => item.scopes[0]?.startsWith("site:zip:"));
   const otherKeys = c.list.filter((item) => !item.scopes[0]?.startsWith("site:zip:") &&
-    item.scopes.some((scope) => scope.startsWith("site:")) === c.site);
+    item.scopes.some((scope) => scope.startsWith("site:")) === c.site &&
+    (c.project || !c.site || item.scopes[0]?.split(":").length === 3));
   const showArchive = !c.project && !c.site && zipKeys.length > 0;
   function copyField(label: string, value: string) {
     return (
@@ -53,7 +54,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
   if (c.query) {
     return (
       <section className="space-y-4 rounded-xl border border-ink-200 bg-surface p-5 text-sm text-ink-900">
-        <h2 className="font-semibold">{c.client?.scopes[0]?.startsWith("site:zip:") ? "Разрешить доступ к сайту из ZIP?" : c.client?.scopes.some((s) => s.startsWith("site:")) ? "Разрешить доступ к Crystal на DEV?" : "Разрешить доступ к лендингу SellUp?"}</h2>
+        <h2 className="font-semibold">{c.client?.scopes[0]?.startsWith("site:zip:") ? "Разрешить доступ к сайту из ZIP?" : c.client?.scopes.some((s) => s.startsWith("site:")) ? "Разрешить доступ к сайту магазина?" : "Разрешить доступ к лендингу SellUp?"}</h2>
         {c.loading ? <p>Проверяем подключение…</p> : c.client ? (
           <>
             <p>Приложение «{c.client.name}» получит доступ до {formatDateTimeMoscow(c.client.expiresAt)}.</p>
@@ -76,8 +77,8 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
     <section className="rounded-xl border border-ink-200 bg-surface text-ink-900">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.zip ? "MCP для сайта из ZIP" : c.site ? "MCP для Crystal · DEV" : "MCP для лендинга"}</h2>
-          <p className="mt-1 text-xs text-ink-500">{c.zip ? <><strong className="break-all text-ink-800">{c.zip.host}</strong> · Сборка №{c.zip.version} · {c.zip.mode === "hybrid" ? "Сайт с магазином" : "Статический сайт"}</> : c.site ? "Страницы и статьи Crystal. Для каждого ИИ-клиента создайте отдельный ключ." : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Plug size={17} />{c.zip ? "MCP для сайта из ZIP" : c.site ? `MCP для ${c.host || "Crystal DEV"}` : "MCP для лендинга"}</h2>
+          <p className="mt-1 text-xs text-ink-500">{c.zip ? <><strong className="break-all text-ink-800">{c.zip.host}</strong> · Сборка №{c.zip.version} · {c.zip.mode === "hybrid" ? "Сайт с магазином" : "Статический сайт"}</> : c.site ? "Страницы и статьи магазина. Для каждого ИИ-клиента создайте отдельное подключение." : "Статьи и аналитика SellUp. Для каждого AI-клиента создайте отдельный ключ."}</p>
         </div>
         {!c.editing && !c.secret && <button className={primary} disabled={c.loading || c.busy} onClick={c.connect}><Plus size={15} />{c.busy && c.state === "confirm" ? "Ждём ERP…" : "Подключить"}</button>}
       </div>
@@ -159,14 +160,14 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
           ) : c.site ? (
             <fieldset className="space-y-2 rounded-lg bg-ink-50 p-3 text-sm">
               <legend className="font-medium">Доступ на 90 дней</legend>
-              <p>Чат сможет читать страницы, черновики и историю Crystal на DEV.</p>
+              <p>Чат сможет читать страницы, черновики и историю сайта {c.host || "Crystal DEV"}.</p>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={c.prepare} onChange={(e) => c.setPrepare(e.target.checked)} />
                 Разрешить предлагать варианты страниц и статей
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={c.images} disabled={!c.prepare || !c.chatGPT} onChange={(e) => c.setImages(e.target.checked)} />
-                Загружать изображения из ChatGPT в медиатеку Crystal
+                Загружать изображения из ChatGPT в медиатеку сайта
               </label>
               {c.images && (
                 <p className="text-xs text-ink-600">
@@ -182,7 +183,7 @@ export function McpPanel({ controller: c }: { controller: ReturnType<typeof useM
                   c.bearer ? "Загрузка фото, публикация и откат доступны только через ChatGPT с OAuth." :
                   !c.chatGPT ? "Для загрузки фото и выпуска нужен адрес возврата ChatGPT." :
                   !c.prepare ? "Для загрузки фото и выпуска разрешите подготовку вариантов." :
-                  c.release ? "Каждый выпуск на DEV потребует подтверждения проверенной версии в карточке ChatGPT." :
+                  c.release ? "Публикацию и откат нужно подтвердить в карточке ChatGPT. Проверьте домен перед подтверждением." :
                   "Варианты можно принять в черновик в админке в течение 7 дней."}
               </p>
             </fieldset>
